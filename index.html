@@ -102,6 +102,8 @@ label.field input { width: 100%; }
 .sync:not([hidden]) + .demo { margin-top: 0; }
 .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad-ink); }
 .dfields.one { grid-template-columns: minmax(0, 1fr); }
+.late-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: var(--sp-2); }
+.late-who b { font-size: var(--fs-lg); font-weight: 600; }
 .sh-now { margin-top: var(--sp-4); font-size: var(--fs-sm); color: var(--label-2); }
 .demo span { flex: 1; line-height: 1.35; }
 .demo b { display: block; font-size: var(--fs-sm); color: var(--label); }
@@ -998,11 +1000,18 @@ function adopt(newM){
  check(!c.sig||newM.sig===c.sig,'이전 설정과 과목 열 구성이 다릅니다. 기존 설정을 저장하고 초기화한 후 다시 시도하세요.');
  lookup=null;results=[];requests=[];issues=[];reqPicked.clear();reqId=null;chosen.clear();m=newM;groups=[...m.groups.values()];c.sig=m.sig;term=filter=pplTerm='';pplOpen=false;$('lookupNo').value='';draw(0);shWipe()
 }
+const DEMO_STAFF={
+ 국어:'김성준 김한솔 류성훈 류재민 박금병 백환 윤성영 이정수 이정일 한승',
+ 수학:'김종우 김준석 박병조 박유림 신민우 안경수 유명환 유정근 이상훈 임준홍 정세영 조병화 최병규 황지현',
+ 영어:'김대순 류지수 오태수',
+ 통합사회:'박동수 이예섭 임현철 장재혁 전병훈 정수환 진민 홍재영',
+ 통합과학:'김태인 김훈 양길봉 임환 정윤제 천동진'
+};
 async function startDemo(){
  if((dirty||m||c.sig||c.books.length)&&!await ask('현재 명단과 설정을 지우고 가상 명단으로 연습할까요?','연습 시작'))return;
  c=config();isDemo=true;dirty=false;adopt(parseMaster(demoRows()));
- groups.forEach((g,i)=>{if(i<4)c.teachers[g.k]=['강민','유진','지현','정우'][i]});
- c.staff=[{name:'강민',subjects:['국어']},{name:'유진',subjects:['국어','논술']},{name:'지현',subjects:['국어']},{name:'정우',subjects:['국어','수학']},{name:'하늘',subjects:['영어']}];
+ groups.forEach((g,i)=>{if(i<4)c.teachers[g.k]=['김성준','김종우','김한솔','류성훈'][i]});
+ c.staff=Object.entries(DEMO_STAFF).flatMap(([sub,names])=>names.split(' ').map(name=>({name,subjects:[sub]})));
  const old=new Date();old.setDate(old.getDate()-40);
  c.books=[{id:'demo',name:'독서의 시작 1권',aliases:['독서1','9791100000014'],start:today(),keys:[groups[0].k,groups[3].k]},{id:'demo2',name:'문학 개념 노트',aliases:['문학노트','9791100000021'],start:old.getFullYear()+'-'+String(old.getMonth()+1).padStart(2,'0')+'-'+String(old.getDate()).padStart(2,'0'),keys:[groups[2].k]}];draw(0)
 }
@@ -1106,7 +1115,7 @@ function run(){
  if(!p){head.innerHTML='';list.innerHTML='';out.innerHTML=blank('search','명단에 없는 학번입니다','학번 '+esc(no)+'을(를) 찾지 못했어요. 학생증의 숫자나 최신 명단을 확인하세요.');say('명단에 없는 학번입니다.');return}
  head.innerHTML='<div class="who"><span class="av" aria-hidden="true">'+esc(Array.from(p.name)[0]||'?')+'</span><div><h2>'+esc(p.name)+'</h2><p class="sub">'+esc(p.no)+' · 수강 '+p.keys.length+'개</p></div>'+cap(p.st,p.st==='재원'?'ok':'hold')+'</div>';
  $('facts').innerHTML='<span>신청일 <b>'+fmt(lookup.when)+(lookup.when===today()?' (오늘)':'')+'</b></span><span>신청 사유 <b>'+esc(lookup.why?reasonName(lookup.why):'직접 조회')+'</b></span>';
- results=c.books.filter(b=>p.keys.some(k=>b.keys.includes(k))).map(b=>{const [msg,yes]=eligibility(m,c,p,b,lookup.when,priorOf(no,b.id),isLost(lookup.why));return {b,msg,yes,kind:kindOf(msg,yes),now:givenOn(no,b.id),n:recsOf(no,b.id).length}});
+ results=c.books.filter(b=>p.keys.some(k=>b.keys.includes(k))).map(b=>{const pr=priorOf(no,b.id),lost=isLost(lookup.why),[msg,yes]=eligibility(m,c,p,b,lookup.when,pr,lost),late=msg==='신청 기간 외'&&lookup.when>endDate(b.start)?eligibility(m,c,p,b,b.start,pr,lost):null;return {b,msg,yes,late,kind:kindOf(msg,yes),now:givenOn(no,b.id),n:recsOf(no,b.id).length}});
  const curReq=requests.find(x=>x.id===reqId&&x.no===no),asked=new Set(curReq?curReq.items.map(x=>x.bookId):[]);
  let i=results.findIndex(r=>r.b.id===lookup.sel);if(i<0)i=Math.max(0,results.findIndex(r=>!r.yes));if(results.length)lookup.sel=results[i].b.id;
  list.innerHTML='<h3 class="lh">교재 '+results.length+'권</h3>'+(results.length?'<div class="rows">'+results.map((r,j)=>'<div class="bk-row"><button type="button" class="bk" data-do="sel'+j+'" aria-current="'+(j===i)+'"><strong>'+esc(r.b.name)+(asked.has(r.b.id)?chip('신청'):'')+'</strong><small>'+esc(courseLine(r.b,p))+' · 지급 '+r.n+'회</small>'+capFor(r)+'</button>'+giveBtn(r,j)+'</div>').join('')+'</div>':'<p class="none-msg">이 학생의 수업에 연결된 교재가 없습니다.</p>')+
@@ -1119,14 +1128,28 @@ const priorOf=(no,id,day=lookup.when)=>recsOf(no,id).filter(x=>x.prior||x.day<da
 const givenOn=(no,id,day=lookup.when)=>recsOf(no,id).find(x=>!x.prior&&x.day===day);
 const isLost=w=>['lost','damaged'].includes(w);
 const atDay=t=>{const d=new Date(t);return (d.getMonth()+1)+'월 '+d.getDate()+'일 '+hm(d)};
-const giveBtn=(r,j)=>r.now?'<button type="button" class="small give" disabled>'+ico('tick',13)+'지급 완료</button>':'<button type="button" class="small give" data-do="give'+j+'" aria-label="'+esc(r.b.name)+' 지급"'+(r.yes?'':' disabled')+'>지급</button>';
+/* 신청 기간만 지났고 나머지 판정은 가능이면, 비고를 쓰고 지급할 수 있다 */
+const lateOk=r=>!r.yes&&!r.now&&!!r.late&&r.late[1];
+const giveBtn=(r,j)=>r.now?'<button type="button" class="small give" disabled>'+ico('tick',13)+'지급 완료</button>':lateOk(r)?'<button type="button" class="small give" data-do="give'+j+'" aria-label="'+esc(r.b.name)+' 비고 쓰고 지급">비고 쓰고 지급</button>':'<button type="button" class="small give" data-do="give'+j+'" aria-label="'+esc(r.b.name)+' 지급"'+(r.yes?'':' disabled')+'>지급</button>';
+/* 지급 기록 한 건을 더한다. 신청에서 연 교재면 그 신청과 잇는다. */
+function addIssue(r,no,note){
+ const q=requests.find(x=>x.id===reqId&&x.no===no&&x.items.some(i=>i.bookId===r.b.id));
+ const rec={id:crypto.randomUUID(),no,bookId:r.b.id,day:lookup.when,at:Date.now(),reqId:q?q.id:null};if(note)rec.note=note;
+ issues.push(rec);shPut(shIssue(rec));lookup.sel=r.b.id;return rec
+}
+/* 기간 지난 교재: 비고를 받아 지급한다. done(rec)은 기록한 뒤에 부른다. */
+function giveLate(r,done){
+ const no=norm(lookup?.number),p=m?.people.get(no);if(!p||!lateOk(r))return;
+ show('<div class="head"><h2>기간 지난 교재 지급</h2>'+closer('취소')+'</div><p class="late-who"><b>'+esc(r.b.name)+'</b><span class="sub">'+esc(p.name)+' · '+esc(no)+'</span></p><p>신청 기간('+fmt(r.b.start)+' ~ '+fmt(endDate(r.b.start))+')이 지났어요. 비고를 쓰면 지급할 수 있고, 비고는 지급 기록에 함께 남아요.'+(r.late[0]==='재지급 가능'?' 무료 재지급 1회를 쓰고, 이후에는 더 받을 수 없어요.':'')+'</p><div class="dfields one"><label>비고 (필수)<input id="lateNote" maxlength="200" autocomplete="off" placeholder="예: 결석으로 기간 안에 받지 못함" aria-describedby="lateErr"></label></div><p id="lateErr" class="err" role="alert"></p><div class="actions"><div class="right"><button type="button" class="primary" id="lateGo">지급</button></div></div>');
+ const go=()=>{const v=$('lateNote').value.replace(/\s+/g,' ').trim();if(!v){$('lateErr').textContent='비고를 써 주세요.';$('lateNote').focus();return}hide();const rec=addIssue(r,no,v);run();done?.(rec)};
+ $('lateGo').onclick=go;$('lateNote').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();go()}};$('lateNote').focus()
+}
 function give(j){
- const r=results[j],no=norm(lookup?.number),p=m?.people.get(no);if(!r||!p||r.now||!r.yes)return;
+ const r=results[j],no=norm(lookup?.number),p=m?.people.get(no);if(!r||!p||r.now)return;
+ if(!r.yes){if(lateOk(r))giveLate(r,()=>{$('bookList')?.querySelectorAll('.bk')[j]?.focus();note('비고와 함께 지급을 기록했습니다.')});return}
  ask(p.name+'('+no+') 학생에게 “'+r.b.name+'”을 지급할까요?'+(r.msg==='재지급 가능'?' 무료 재지급 1회를 쓰고, 이후에는 더 받을 수 없어요.':''),'지급').then(ok=>{
   if(!ok)return;
-  const q=requests.find(x=>x.id===reqId&&x.no===no&&x.items.some(i=>i.bookId===r.b.id));
-  const rec={id:crypto.randomUUID(),no,bookId:r.b.id,day:lookup.when,at:Date.now(),reqId:q?q.id:null};issues.push(rec);shPut(shIssue(rec));
-  lookup.sel=r.b.id;run();$('bookList')?.querySelectorAll('.bk')[j]?.focus();
+  addIssue(r,no);run();$('bookList')?.querySelectorAll('.bk')[j]?.focus();
   note('지급을 기록했습니다. 이 기기 메모리에만 남고 재고는 바뀌지 않습니다.')
  })
 }
@@ -1156,9 +1179,13 @@ function bcGive(b){
  const no=norm(lookup?.number),r=results.find(x=>x.b.id===b.id);
  if(!r)return ['bad','“'+b.name+'” · 이 학생의 수업 교재가 아니에요.'];
  if(r.now)return ['info','“'+b.name+'” · 오늘 이미 지급했어요.'];
- if(!r.yes)return ['bad','“'+b.name+'” · 지급할 수 없어요 ('+r.msg+')'];
- const q=requests.find(x=>x.id===reqId&&x.no===no&&x.items.some(i=>i.bookId===b.id));
- bcUndo={id:crypto.randomUUID(),no,bookId:b.id,day:lookup.when,at:Date.now(),reqId:q?q.id:null};issues.push(bcUndo);shPut(shIssue(bcUndo));lookup.sel=b.id;run();
+ if(!r.yes&&lateOk(r)){
+  if(SC)return ['bad','“'+b.name+'” · 신청 기간이 지났어요. 창을 닫고 비고를 써서 지급하세요.'];
+  giveLate(r,rec=>{bcUndo=rec;bcDone(['ok','“'+b.name+'” 지급 완료로 기록했어요. 비고를 함께 남겼어요.']);$('bookCode')?.focus()});
+  return ['info','“'+b.name+'” · 신청 기간이 지났어요. 비고를 쓰면 지급할 수 있어요.']
+ }
+ if(!r.yes)return ['bad','“'+b.name+'” · 지급할 수 없어요 ('+r.msg+(r.late?', 비고를 써도 '+r.late[0]:'')+')'];
+ bcUndo=addIssue(r,no);run();
  return ['ok','“'+b.name+'” 지급 완료로 기록했어요.'+(r.msg==='재지급 가능'?' 무료 재지급 1회를 썼어요.':'')]
 }
 function bcDone(out){bcLast=out;bcSay(out[0],out[1],out[0]==='ok',out[2]);if(SC)scDraw(out);return out}
@@ -1166,7 +1193,7 @@ function bcDone(out){bcLast=out;bcSay(out[0],out[1],out[0]==='ok',out[2]);if(SC)
 function bcHint(v){
  if(!bkKey(v)){if(bcLast)bcSay(bcLast[0],bcLast[1],bcLast[0]==='ok'&&!!bcUndo,bcLast[2]);else bcSay('');return}
  const f=bkFind(v);
- if(f.hits.length===1){const b=f.hits[0],r=results.find(x=>x.b.id===b.id);bcSay('hint','Enter: “'+b.name+'” '+(r.now?'· 오늘 이미 지급함':r.yes?'지급':'· 지급할 수 없음 ('+r.msg+')'))}
+ if(f.hits.length===1){const b=f.hits[0],r=results.find(x=>x.b.id===b.id);bcSay('hint','Enter: “'+b.name+'” '+(r.now?'· 오늘 이미 지급함':r.yes?'지급':lateOk(r)?'· 기간 지남, 비고 쓰고 지급':'· 지급할 수 없음 ('+r.msg+')'))}
  else if(f.hits.length)bcSay('hint','맞는 교재 '+f.hits.length+'권 · 더 입력하거나 고르세요',false,f.hits);
  else bcSay('hint',f.other.length?'“'+f.other[0].name+'” · 이 학생의 수업 교재가 아니에요':'맞는 교재가 없어요')
 }
@@ -1221,7 +1248,7 @@ function detail(r,p){
  const fix={
   '교재 재확인 필요':['','담당이 '+esc(rk?c.review[rk]||'미지정':'')+' → '+esc(rk?c.teachers[rk]||'미지정':'')+'(으)로 바뀌었어요. 교재를 확인하기 전까지 이 수업으로는 승인하지 않아요.',rg?btn('교재 재확인','review'+groups.indexOf(rg),'primary'):''],
   '연결 수업 없음':['','이 교재와 이어진 수업의 담당이 없거나 엑셀 원본 확인이 필요해요.',btn('수업 확인','fixGroups','primary')],
-  '신청 기간 외':['bad','신청 기간('+fmt(b.start)+' ~ '+fmt(end)+')이 아니에요.',''],
+  '신청 기간 외':lateOk(r)?['bad','신청 기간('+fmt(b.start)+' ~ '+fmt(end)+')이 지났어요. 비고를 쓰면 지급할 수 있어요.',btn('비고 쓰고 지급','give'+results.indexOf(r),'primary')]:['bad','신청 기간('+fmt(b.start)+' ~ '+fmt(end)+')이 '+(r.late?'지났어요. 비고를 써도 지급할 수 없어요 ('+esc(r.late[0])+').':'아니에요.'),''],
   '재지급 한도 도달':['bad','최초 1회와 무료 재지급 1회를 모두 받았어요. 더 지급할 수 없어요.',''],
   '이전 수령 확인 필요':['','분실·훼손 신청인데 이 기기에 지급 기록이 없어요. 수업에서 이미 받았다면 이전 지급을 기록하세요.',btn('이전 지급 기록','prior','primary')],
   '재지급 가능':['info','무료 재지급 1회가 남았어요. 이번에 받으면 더는 받을 수 없어요.','']
@@ -1233,6 +1260,7 @@ function detail(r,p){
   gr('연결 수업',keys.map(k=>esc(shortCourse(m.groups.get(k)))).join('<br>'))+
   gr('담당',who.join('<br>'))+
   gr('지급 기록','<span class="slots" aria-hidden="true">'+[0,1].map(j=>'<i'+(j<times?' class="f"':'')+'></i>').join('')+'</span>'+recs.length+' / 2회'+(recs.length?' <span class="sub">· '+recs.map(x=>x.prior?'이전 지급':atDay(x.at)).join(', ')+'</span>':''))+
+  (recs.some(x=>x.note)?gr('비고',recs.filter(x=>x.note).map(x=>esc(x.note)+' <span class="sub">· '+atDay(x.at)+'</span>').join('<br>')):'')+
   gr('신청 사유',esc(lookup.why?reasonName(lookup.why):'직접 조회'))+
   gr('신청 기간',left,'<span class="sub">'+fmt(end)+'까지</span>')+
  '</div>'+
@@ -1624,7 +1652,7 @@ async function shCall(body){
  finally{clearTimeout(t)}
 }
 const shName=no=>m?.people.get(no)?.name||'';
-function shIssue(x,status){const b=c.books.find(v=>v.id===x.bookId);return {type:'issue',id:x.id,status:status||(x.prior?'이전 지급':'지급'),day:x.day||'',at:x.at,no:x.no,name:shName(x.no),bookId:x.bookId,book:b?b.name:'',reqId:x.reqId||''}}
+function shIssue(x,status){const b=c.books.find(v=>v.id===x.bookId);return {type:'issue',id:x.id,status:status||(x.prior?'이전 지급':'지급'),day:x.day||'',at:x.at,no:x.no,name:shName(x.no),bookId:x.bookId,book:b?b.name:'',reqId:x.reqId||'',note:x.note||''}}
 function shReq(r,status){return {type:'request',id:r.id,status:status||(r.done?'확인 완료':'확인 대기'),day:r.day,at:r.at,no:r.no,name:shName(r.no),reason:r.reason,reasonName:reasonName(r.reason),lost:!!r.lost,books:r.items.map(i=>i.name).join(', '),items:r.items}}
 function shPut(row){
  if(!shOn()||!row.id||sh.role==='kiosk'&&row.type!=='request')return;
@@ -1645,9 +1673,9 @@ function shMerge(j){
   if(!x.id||pend.has('issue:'+x.id))continue;const i=issues.findIndex(y=>y.id===x.id);
   if(x.status==='취소'){if(i>=0){issues.splice(i,1);changed=true}continue}
   const rec={id:x.id,no:String(x.no),bookId:String(x.bookId),day:String(x.day||''),at:+x.at||0,reqId:x.reqId||null};if(x.status==='이전 지급')rec.prior=true;
-  const o=issues[i];
+  const o=issues[i];if(typeof x.note==='string'){if(x.note)rec.note=x.note.slice(0,200)}else if(o?.note)rec.note=o.note;/* 비고 열이 없는 예전 시트 스크립트면 이 기기의 비고를 둔다 */
   if(!o){issues.push(rec);changed=true}
-  else if(o.no!==rec.no||o.bookId!==rec.bookId||o.day!==rec.day||!!o.prior!==!!rec.prior||(o.reqId||null)!==rec.reqId||Math.abs(o.at-rec.at)>2000){issues[i]=rec;changed=true}
+  else if(o.no!==rec.no||o.bookId!==rec.bookId||o.day!==rec.day||!!o.prior!==!!rec.prior||(o.reqId||null)!==rec.reqId||(o.note||'')!==(rec.note||'')||Math.abs(o.at-rec.at)>2000){issues[i]=rec;changed=true}
  }
  for(const x of j.requests||[]){
   if(!x.id||pend.has('request:'+x.id))continue;const i=requests.findIndex(y=>y.id===x.id);
@@ -1784,7 +1812,7 @@ function dispatch(a,el){
  if(a.startsWith('edit'))return editBook(+a.slice(4));
  if(a.startsWith('req:'))return openReq(a.slice(4));
  if(a.startsWith('give'))return give(+a.slice(4));
- if(a.startsWith('bcPick:')){const b=c.books.find(x=>x.id===a.slice(7));if(!b)return;const out=bcDone(bcGive(b)),i=$('bookCode');if(i&&out[0]!=='bad')i.value='';i?.focus();return}
+ if(a.startsWith('bcPick:')){const b=c.books.find(x=>x.id===a.slice(7));if(!b)return;const out=bcDone(bcGive(b)),i=$('bookCode');if(i&&out[0]!=='bad')i.value='';if(!modal.open)i?.focus();return}
  if(a.startsWith('sel'))return pick(+a.slice(3),!el?.closest('#bookList'));
  if(['pending','missing','held','resetFilter','fixGroups'].includes(a)){filter={pending:'5',missing:'1',held:'4'}[a]||'';term='';chosen.clear();return go(1)}
  switch(a){
