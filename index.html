@@ -213,6 +213,11 @@ td.empty { padding: var(--sp-10) var(--sp-4); text-align: center; color: var(--l
 .pop input:focus-visible, .pop select:focus-visible { box-shadow: none; }
 .test { padding: 0 var(--sp-5) var(--sp-4); border-bottom: 1px solid var(--sep); font-size: var(--fs-xs); color: var(--label-2); }
 .lh { padding: var(--sp-4) var(--sp-5) 6px; font-size: var(--fs-xs); font-weight: 600; color: var(--label-2); }
+.lh-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding-top: var(--sp-3); }
+.lh-row h3 { font: inherit; }
+.back-row { padding: var(--sp-3) 10px 0; }
+button.plain.danger { color: var(--bad-ink); }
+button.plain.danger:hover { background: var(--bad-tint); }
 .rows { display: grid; gap: 2px; padding: 0 10px; }
 .bk { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; width: 100%; height: auto; padding: 11px 12px; border-radius: 9px; background: transparent; box-shadow: none; font-weight: 400; text-align: left; white-space: normal; }
 .bk strong { font-size: var(--fs-md); font-weight: 600; }
@@ -666,7 +671,7 @@ const opt=(v,s,sel=false)=>'<option value="'+esc(v)+'" '+(sel?'selected':'')+'>'
 const table=(cols,rows,empty='표시할 항목이 없습니다.',cls='')=>'<div class="scroll"><table class="'+cls+'"><thead><tr>'+cols.map(s=>'<th scope="col"'+(s.startsWith('<input')?' class="pick"':'')+'>'+s+'</th>').join('')+'</tr></thead><tbody>'+(rows||'<tr><td class="empty" colspan="'+cols.length+'">'+empty+'</td></tr>')+'</tbody></table></div>';
 let c=config(),m=null,tab=0,groups=[],active='',isDemo=false,dirty=false,timer,job='master',filter='',term='';
 let lookup=null,editDirty=false,bookTerm='',chosen=new Set(),visible=[],results=[],requests=[],reqId=null;
-const tabs=['master','teachers','books','check'],titles=['원생 명단','선생님 연결','교재','신청 판정'];
+const tabs=['master','teachers','books','check'],titles=['원생 명단','선생님 연결','교재','신청 내역'];
 const symbols={
  people:'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.3 3.3 0 0 1 0 6.4M18.5 14.6c1.6.8 2.6 2.6 3 5.4',
  link:'M10 14l4-4M8 11.5 6 13.5a3.5 3.5 0 0 0 5 5l2-2M16 12.5l2-2a3.5 3.5 0 0 0-5-5l-2 2',
@@ -725,7 +730,7 @@ function todoItems(){
 }
 function nav(){
  const t=m?tally():null,need=t?t.missing+t.rev:0,here=tab===1?{'5':'pending','1':'missing','4':'held'}[filter]||'':'';
- const count=[m?m.people.size:'','',c.books.length||'',''];
+ const count=[m?m.people.size:'','',c.books.length||'',requests.length||''];
  $('nav').innerHTML='<p class="sh">보기</p><ul>'+titles.map((s,i)=>{const on=tab===i&&!here;return '<li><button type="button" class="it'+(on?' on':'')+'" data-do="nav'+i+'"'+(on?' aria-current="page"':'')+(!m&&(i===1||i===3)?' disabled':'')+'>'+ico(navIcons[i])+'<span>'+s+'</span>'+(i===1&&need?'<b class="badge">'+need+'<span class="vh">건 확인 필요</span></b>':count[i]!==''?'<b>'+count[i]+'</b>':'')+'</button></li>'}).join('')+'</ul>';
  const todo=todoItems();
  $('todo').innerHTML=m?'<p class="sh">할 일</p>'+(todo.length?'<ul>'+todo.map(([a,s,n,k])=>{const on=here===a;return '<li><button type="button" class="it'+(on?' on':'')+'" data-do="'+a+'"'+(on?' aria-current="page"':'')+'><i class="dot '+k+'" aria-hidden="true"></i><span>'+s+'</span>'+(n!==''?'<b>'+n+'</b>':'')+'</button></li>'}).join('')+'</ul>':'<p class="none">'+ico('tick',16)+'할 일이 없습니다</p>'):'';
@@ -908,10 +913,10 @@ function editBook(i){
  $('bn').focus()
 }
 
-/* 신청 판정: list column (student, conditions, books) + detail (basis and next step) */
+/* 신청 내역: 학생 신청 목록, 학번을 넣으면 list column (student, conditions, books) + detail (basis and next step) */
 function checkPage(){
  lookup=lookup||{number:'',times:'0',reason:'0',when:today(),sel:''};
- root.innerHTML='<div class="split"><section class="col" aria-label="학생과 교재"><div id="reqBar"></div><div id="whoHead"></div><div class="conds">'+
+ root.innerHTML='<div class="split"><section class="col" aria-label="학생과 교재"><div id="backBar"></div><div id="reqBar"></div><div id="whoHead"></div><div class="conds">'+
  '<label class="pop">신청일<input id="when" type="date"></label>'+
   '<label class="pop"><span class="vh">이전 지급 횟수, 모든 교재 공통</span><select id="times"><option value="0">이전 지급 0회</option><option value="1">이전 지급 1회</option><option value="2">이전 지급 2회</option></select></label>'+
  '<label class="pop"><span class="vh">신청 사유</span><select id="reason"><option value="0">미수령·수업 변경·신규 입소</option><option value="1">분실·훼손</option></select></label>'+'</div>'+
@@ -933,10 +938,12 @@ function run(){
  const head=$('whoHead'),list=$('bookList'),out=$('result');if(!out||!m)return;
  const no=norm(lookup?.number);results=[];reqBar();
  const blank=(icon,title,text,acts='')=>'<div class="empty-state">'+ico(icon,40)+'<h2>'+title+'</h2>'+(text?'<p>'+text+'</p>':'')+(acts?'<div class="center">'+acts+'</div>':'')+'</div>';
- if(!no){head.innerHTML='';list.innerHTML='';out.innerHTML=blank('scan','학번을 입력하세요','툴바의 검색칸에 학번을 입력하거나 학생증을 스캔하세요.');say('');return}
- const p=m.people.get(no);
+ const conds=v=>root.querySelectorAll('.conds,.test').forEach(e=>e.hidden=!v);
+ $('backBar').innerHTML=no?'<div class="back-row">'+btn(ico('back',16)+'신청 내역','reqList','plain small')+'</div>':'';
+ if(!no){head.innerHTML='';list.innerHTML=reqList();conds(false);out.innerHTML=requests.length?blank('check','신청을 고르세요','왼쪽 학생 신청을 누르거나, 툴바 검색칸에 학번을 입력하세요.'):blank('scan','학번을 입력하세요','툴바의 검색칸에 학번을 입력하거나 학생증을 스캔하세요.');say('');return}
+ const p=m.people.get(no);conds(!!p);
  if(!p){head.innerHTML='';list.innerHTML='';out.innerHTML=blank('search','명단에 없는 학번입니다','학번 '+esc(no)+'을(를) 찾지 못했어요. 학생증의 숫자나 최신 명단을 확인하세요.');say('명단에 없는 학번입니다.');return}
- const mask=Array.from(p.name);mask[mask.length>1?1:0]='*';
+ const mask=Array.from(masked(p.name));
  head.innerHTML='<div class="who"><span class="av" aria-hidden="true">'+esc(Array.from(p.name)[0]||'?')+'</span><div><h2>'+esc(mask.join(''))+'</h2><p class="sub">'+esc(p.no)+' · 수강 '+p.keys.length+'개</p></div>'+cap(p.st,p.st===active?'ok':'hold')+'</div>';
  if(!lookup.when){list.innerHTML='';out.innerHTML=blank('cal','신청일을 고르세요','');$('when')?.focus();return}
  results=c.books.filter(b=>p.keys.some(k=>b.keys.includes(k))).map(b=>{const [msg,yes]=eligibility(m,c,p,b,lookup.when,active,+lookup.times,lookup.reason==='1');return {b,msg,yes,kind:kindOf(msg,yes)}});
@@ -1243,7 +1250,14 @@ document.addEventListener('keydown',e=>{
 $('kMark').addEventListener('pointerdown',()=>{clearTimeout(kHold);kHold=setTimeout(kExit,1500)});
 ['pointerup','pointerleave','pointercancel'].forEach(t=>$('kMark').addEventListener(t,()=>clearTimeout(kHold)));
 
-/* CM 쪽: 학생 신청 띠 */
+/* CM 쪽: 학생 신청 목록과 띠 */
+const masked=n=>{const a=Array.from(n);a[a.length>1?1:0]='*';return a.join('')};
+function reqList(){
+ if(!requests.length)return '';
+ const rows=[...requests].sort((a,b)=>b.at-a.at).map(r=>{const p=m?.people.get(r.no);return '<button type="button" class="bk" data-do="req:'+r.id+'"><strong>'+esc(r.no)+(p?' · '+esc(masked(p.name)):'')+'</strong><small>'+hm(new Date(r.at))+' · '+esc(reasonName(r.reason))+' · '+esc(r.items[0].name)+(r.items.length>1?' 외 '+(r.items.length-1)+'권':'')+'</small>'+(r.done?cap('확인 완료','ok','tick'):cap('확인 대기','hold'))+'</button>'}).join('');
+ return '<div class="lh lh-row"><h3>학생 신청 '+requests.length+'건</h3>'+btn('모두 지우기','reqClear','plain small danger')+'</div><div class="rows">'+rows+'</div>'
+}
+function toList(){if(lookup){lookup.number='';lookup.sel=''}reqId=null;$('lookupNo').value='';nav();if(tab===3)run()}
 function openReq(id){
  const r=requests.find(x=>x.id===id)||requests.find(x=>!x.done);if(!r)return;reqId=r.id;
  lookup={number:r.no,times:'0',reason:r.lost?'1':'0',when:r.day,sel:r.items[0].bookId};$('lookupNo').value=r.no;
@@ -1255,7 +1269,7 @@ function reqBar(){
  if(!r||r.no!==norm(lookup?.number)){el.innerHTML='';return}
  const next=requests.find(x=>!x.done&&x.id!==r.id);
  el.innerHTML='<div class="req">'+ico('info',20)+'<div><b>학생 신청 '+hm(new Date(r.at))+' · '+esc(reasonName(r.reason))+'</b><p>'+r.items.map(i=>esc(i.name)+' ('+esc(i.teacher)+')'+(i.enrolled?'':' <span class="warn">· 고른 수업 미수강</span>')).join(', ')+'</p></div>'+
-  (r.done?cap('확인 완료','ok','tick'):btn('확인 완료','reqDone','small'))+(next?btn('다음 신청','reqNext','plain small'):'')+'</div>'
+  (r.done?cap('확인 완료','ok','tick'):btn('확인 완료','reqDone','small'))+(next?btn('다음 신청','reqNext','plain small'):'')+btn('지우기','reqDel','plain small danger')+'</div>'
 }
 
 function catalog(rows){
@@ -1309,6 +1323,7 @@ function dispatch(a,el){
  if(a.startsWith('show')){filter=a==='show0'?'':a.slice(4);chosen.clear();groupTable();return}
  if(a.startsWith('review'))return review(+a.slice(6));
  if(a.startsWith('edit'))return editBook(+a.slice(4));
+ if(a.startsWith('req:'))return openReq(a.slice(4));
  if(a.startsWith('sel'))return pick(+a.slice(3),!el?.closest('#bookList'));
  if(['pending','missing','held','resetFilter','fixGroups'].includes(a)){filter={pending:'5',missing:'1',held:'4'}[a]||'';term='';chosen.clear();return go(1)}
  switch(a){
@@ -1316,6 +1331,9 @@ function dispatch(a,el){
   case 'requests':return openReq();
   case 'reqNext':return openReq(requests.find(x=>!x.done&&x.id!==reqId)?.id);
   case 'reqDone':{const r=requests.find(x=>x.id===reqId);if(r){r.done=true;nav();reqBar();note('확인 완료로 표시했습니다. 지급 기록과 재고는 바뀌지 않습니다.')}return}
+  case 'reqList':return toList();
+  case 'reqDel':{const r=requests.find(x=>x.id===reqId);if(!r)return;ask('학번 '+r.no+' 학생의 신청을 지울까요? 지운 신청은 되돌릴 수 없습니다.','지우기').then(ok=>{if(!ok)return;requests=requests.filter(x=>x!==r);toList();note('학생 신청을 지웠습니다.')});return}
+  case 'reqClear':ask('학생 신청 '+requests.length+'건을 모두 지울까요? 지운 신청은 되돌릴 수 없습니다.','모두 지우기').then(ok=>{if(!ok)return;requests=[];toList();note('학생 신청을 모두 지웠습니다.')});return;
   case 'add':return editBook(c.books.length);
   case 'bulk':return bulk();
   case 'unpick':chosen.clear();return groupTable();
