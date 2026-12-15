@@ -4,6 +4,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="description" content="CM 교재 데스크에서 DSA 원생 명단을 읽고 수업과 교재를 연결해 신청 조건을 검토합니다.">
 <title>CM 교재 데스크 | 수업 연결과 신청 판정</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="CM 교재 데스크">
 <style>
 :root {
   color-scheme: light;
@@ -284,10 +285,12 @@ progress { width: 100%; margin-top: var(--sp-4); accent-color: var(--blue); }
 .kiosk { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; background: var(--win); overflow: auto; -webkit-tap-highlight-color: transparent; }
 .k-top { display: flex; align-items: center; gap: 10px; flex: none; min-height: 64px; padding: 0 40px; }
 .k-top .mark { width: 32px; height: 32px; cursor: default; user-select: none; -webkit-user-select: none; touch-action: none; }
-.k-top b { font-size: var(--fs-lg); }
-.k-meta { margin-left: auto; font-size: var(--fs-md); color: var(--label-2); }
+.k-top b { margin-right: auto; font-size: var(--fs-lg); }
+.k-meta { font-size: var(--fs-md); color: var(--label-2); }
 .k-top:has(.k-home:not([hidden])) .k-meta { display: none; }
-.k-top .k-home { margin-left: auto; height: 44px; padding: 0 16px; font-size: 1.0625rem; }
+.k-top .k-home, .k-top .k-full { height: 44px; padding: 0 16px; font-size: 1.0625rem; }
+.k-top .k-full { padding: 0 14px; }
+@media (max-width: 30rem) { .k-top:has(.k-full:not([hidden])) .k-meta { display: none; } }
 .k-wrap { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 40px; min-height: 0; padding: 12px 40px 32px; }
 .k-left { display: flex; flex-direction: column; min-height: 0; }
 .k-h { font-size: 2.5rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
@@ -311,12 +314,9 @@ progress { width: 100%; margin-top: var(--sp-4); accent-color: var(--blue); }
 .k-frame .c2 { right: -2px; top: -2px; border-left: 0; border-bottom: 0; border-radius: 0 18px 0 0; }
 .k-frame .c3 { left: -2px; bottom: -2px; border-right: 0; border-top: 0; border-radius: 0 0 0 18px; }
 .k-frame .c4 { right: -2px; bottom: -2px; border-left: 0; border-top: 0; border-radius: 0 0 18px 0; }
-.k-line { position: absolute; left: 22px; right: 22px; top: 50%; height: 2px; border-radius: 1px; background: #4DA3FF; box-shadow: 0 0 10px 1px rgba(77, 163, 255, .7); animation: kSweep 2.4s ease-in-out infinite alternate; }
-@keyframes kSweep { from { top: 22%; } to { top: 78%; } }
 .k-cam-msg { position: absolute; left: 0; right: 0; bottom: 22px; padding: 0 24px; text-align: center; font-size: 1rem; color: rgba(255, 255, 255, .88); }
 .k-cam.live .k-cam-msg { left: 50%; right: auto; width: max-content; max-width: calc(100% - 48px); padding: 6px 14px; border-radius: 999px; background: rgba(0, 0, 0, .6); transform: translateX(-50%); color: #fff; }
 .k-cam.off .k-frame { opacity: .35; outline-color: transparent; }
-.k-cam.off .k-line { display: none; }
 .k-cam.off .k-cam-msg { top: 50%; bottom: auto; transform: translateY(-50%); font-size: 1.1875rem; font-weight: 600; color: #fff; }
 
 .k-pad { display: grid; justify-items: center; align-content: center; gap: 20px; flex: 1; margin-top: 28px; padding: 24px; border-radius: 22px; background: var(--bg); box-shadow: 0 0 0 .5px rgba(0, 0, 0, .08); }
@@ -360,7 +360,7 @@ progress { width: 100%; margin-top: var(--sp-4); accent-color: var(--blue); }
 .k-form h2 { font-size: 1.375rem; }
 .k-when { margin-top: 4px; font-size: var(--fs-md); color: var(--label-2); }
 .k-rows { margin: 20px 0 0; padding: 0; list-style: none; }
-.k-row { display: flex; align-items: flex-start; gap: 14px; min-height: 72px; padding: 14px 0; border-top: 1px solid var(--sep); }
+.k-row { display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 14px 0; border-top: 1px solid var(--sep); }
 .k-row > div { flex: 1; min-width: 0; }
 .k-row .n { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--sep); color: var(--label-2); font-size: var(--fs-md); font-weight: 700; }
 .k-row.now .n { background: var(--blue); color: #fff; }
@@ -368,7 +368,8 @@ progress { width: 100%; margin-top: var(--sp-4); accent-color: var(--blue); }
 .k-row .k { font-size: var(--fs-md); color: var(--label-2); }
 .k-row .v { margin-top: 2px; font-size: 1.1875rem; font-weight: 600; }
 .k-row .v.hint { color: var(--blue); }
-.k-row .ph { display: block; width: 150px; height: 12px; margin-top: 8px; border-radius: 6px; background: #EEEEF1; }
+.k-row:has(.k-picks) { align-items: flex-start; }
+.k-row:has(.k-picks) .k { line-height: 30px; }
 .k-picks li { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
 .k-picks li > span:first-child { flex: 1; min-width: 0; }
 .k-picks b { display: block; font-size: 1.0625rem; font-weight: 600; }
@@ -392,7 +393,7 @@ progress { width: 100%; margin-top: var(--sp-4); accent-color: var(--blue); }
 .bk .chip { margin-left: 6px; vertical-align: 2px; }
 .bk[aria-current=true] .chip { background: rgba(0, 0, 0, .2); color: #fff; }
 
-@media (prefers-reduced-motion: reduce) { #toast, .more summary::before, button, .k-cam video { transition: none; } .k-line, .k-row.fresh .n, .k-row.fresh .v, .k-row.fresh .k-picks, .k-row.fresh .k-stamp { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #toast, .more summary::before, button, .k-cam video { transition: none; } .k-row.fresh .n, .k-row.fresh .v, .k-row.fresh .k-picks, .k-row.fresh .k-stamp { animation: none; } }
 @media (max-width: 75rem) {
   .app { grid-template-columns: 212px minmax(0, 1fr); }
   .split { grid-template-columns: 340px minmax(0, 1fr); }
@@ -449,7 +450,7 @@ progress { width: 100%; margin-top: var(--sp-4); accent-color: var(--blue); }
 </div>
 <div id="menu" class="menu" popover><button type="button" data-do="kiosk">학생 화면 열기<small>태블릿 신청용</small></button><hr><button type="button" data-do="restore">설정 파일 불러오기</button><button type="button" data-do="save">설정 파일 저장<small>명단은 빼고 저장</small></button><hr><button type="button" class="danger" data-do="reset">모두 초기화</button></div>
 <div id="kiosk" class="kiosk" hidden aria-label="학생 교재 신청">
- <header class="k-top"><span class="mark" id="kMark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 5h6a3 3 0 0 1 3 3v12a2.5 2.5 0 0 0-2.5-2.5H3zM21 5h-6a3 3 0 0 0-3 3v12a2.5 2.5 0 0 1 2.5-2.5H21z"/></svg></span><b>교재 신청</b><span class="k-meta" id="kMeta">CM 교재 데스크</span><button type="button" class="plain k-home" id="kHome" data-k="home" hidden>처음으로</button></header>
+ <header class="k-top"><span class="mark" id="kMark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 5h6a3 3 0 0 1 3 3v12a2.5 2.5 0 0 0-2.5-2.5H3zM21 5h-6a3 3 0 0 0-3 3v12a2.5 2.5 0 0 1 2.5-2.5H21z"/></svg></span><b>교재 신청</b><span class="k-meta" id="kMeta">CM 교재 데스크</span><button type="button" class="plain k-home" id="kHome" data-k="home" hidden>처음으로</button><button type="button" class="plain k-full" id="kFull" data-k="full" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-6.5 6.5M10 20H4v-6M4 20l6.5-6.5"/></svg>전체 화면</button></header>
  <div class="k-wrap"><section class="k-left" id="kLeft"></section><aside class="k-form" aria-label="교재 신청서"><h2>교재 신청서</h2><p class="k-when" id="kWhen"></p><ol class="k-rows" id="kRows"></ol><div id="kSubmit"></div></aside></div>
 </div>
 <dialog id="ask" role="alertdialog" aria-labelledby="askMsg"><p id="askMsg"></p><div class="row"><button type="button" id="askNo">취소</button><button type="button" class="primary" id="askYes">확인</button></div></dialog>
@@ -696,8 +697,8 @@ function show(s){modal.innerHTML=s;modal.setAttribute('aria-label',modal.querySe
 function hide(){editDirty=false;modal.oninput=null;modal.oncancel=null;modal.close();modal.innerHTML=''}
 const closer=(s='닫기')=>'<div class="act">'+btn(s,'close','plain')+'</div>';
 function err(e){show('<div class="head"><h2>처리하지 못했어요</h2></div><p>'+esc(e.message||e)+'</p><p class="sub">기존 명단과 설정은 그대로입니다.</p><div class="actions"><div class="right">'+btn('닫기','close','primary')+'</div></div>')}
-function ask(msg,yes='확인'){
- const d=$('ask'),back=document.activeElement;$('askMsg').textContent=msg;$('askYes').textContent=yes;
+function ask(msg,yes='확인',one=false){
+ const d=$('ask'),back=document.activeElement;$('askMsg').textContent=msg;$('askYes').textContent=yes;$('askNo').hidden=one;
  return new Promise(res=>{
   const end=v=>{if(d.open)d.close();back?.focus?.({preventScroll:true});res(v)};
   $('askYes').onclick=()=>end(true);$('askNo').onclick=()=>end(false);d.oncancel=e=>{e.preventDefault();end(false)};
@@ -997,14 +998,26 @@ function kOpen(){
  if(!m){note('원생 명단을 먼저 불러오세요.');return}
  if(!active){note('신청 허용 상태를 먼저 고르세요.');$('status')?.focus();return}
  document.querySelector('.app').hidden=true;$('kiosk').hidden=false;
- document.documentElement.requestFullscreen?.().catch(()=>{});
+ kFullOn();kFullSync();
  kReset()
 }
+/* 전체 화면: 지원하면 바로 켜고, 아이폰 사파리처럼 못 켜는 기기에는 홈 화면에 추가하는 법을 알려 준다 */
+const kFs=()=>document.fullscreenElement||document.webkitFullscreenElement;
+const kApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+function kFullOn(){
+ const el=document.documentElement,f=el.requestFullscreen||el.webkitRequestFullscreen;if(!f)return false;
+ try{f.call(el)?.catch?.(()=>{})}catch{}return true
+}
+function kFullSync(){$('kFull').hidden=!!kFs()||kApp()}
+function kFull(){
+ if(!kFullOn())ask('이 브라우저에서는 버튼으로 전체 화면을 켤 수 없어요. 아이폰이라면 사파리의 공유 버튼에서 “홈 화면에 추가”를 누른 뒤, 홈 화면에 생긴 아이콘으로 여세요. 주소창 없이 전체 화면으로 열려요.','확인',true)
+}
+['fullscreenchange','webkitfullscreenchange'].forEach(t=>document.addEventListener(t,kFullSync));
 async function kExit(){
  if($('ask').open||!await ask('학생 화면을 닫고 CM 화면으로 돌아갈까요?','닫기'))return;
  kStop();[kIdle,kBack,kTick].forEach(clearTimeout);K=null;
  $('kiosk').hidden=true;document.querySelector('.app').hidden=false;
- if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});
+ if(kFs())try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)?.catch?.(()=>{})}catch{}
  draw()
 }
 function kReset(){
@@ -1032,7 +1045,7 @@ function kRender(head=true){
 }
 function kRows(){
  const s=kSteps.indexOf(K.step),done=K.step==='done';
- const row=(i,label,val)=>{const st=done||i<s?'done':i===s?'now':'';return '<li class="k-row '+st+(K.fresh===i?' fresh':'')+'"><span class="n" aria-hidden="true">'+(st==='done'?ico('tick',16):i+1)+'</span><div><p class="k">'+label+'</p>'+(val||'<i class="ph"></i>')+'</div></li>'};
+ const row=(i,label,val)=>{const st=done||i<s?'done':i===s?'now':'';return '<li class="k-row '+st+(K.fresh===i?' fresh':'')+'"><span class="n" aria-hidden="true">'+(st==='done'?ico('tick',16):i+1)+'</span><div><p class="k">'+label+'</p>'+val+'</div></li>'};
  const picks=K.picks.length?'<ul class="k-picks">'+K.picks.map((p,i)=>'<li><span><b>'+esc(p.name)+'</b><small>'+esc(p.teacher)+' 선생님</small></span>'+(K.step==='pick'?'<button type="button" class="k-x" data-k="unpick'+i+'" aria-label="'+esc(p.name)+' 빼기">'+ico('x',18)+'</button>':'')+'</li>').join('')+'</ul>':K.step==='pick'?'<p class="v hint">교재를 고르면 채워져요</p>':'';
  $('kRows').innerHTML=
   row(0,'학번',K.no?'<p class="v">'+esc(K.no)+'</p>':s===0?'<p class="v hint">'+(K.mode==='pad'?'입력하면':'스캔하면')+' 채워져요</p>':'')+
@@ -1044,7 +1057,7 @@ function kRows(){
 function kScan(){
  const cam=K.mode==='cam';
  return '<h1 class="k-h" tabindex="-1">'+(cam?'학생증을 카메라에 대 주세요':'학번을 입력해 주세요')+'</h1><p class="k-sub">'+(cam?'바코드가 틀 안에 들어오면 바로 넘어가요':'학생증에 적힌 숫자를 눌러 주세요')+'</p>'+
- (cam?'<div class="k-cam" id="kCam"><video id="kVideo" muted playsinline aria-hidden="true"></video><div class="k-frame" aria-hidden="true"><i class="c c1"></i><i class="c c2"></i><i class="c c3"></i><i class="c c4"></i><i class="k-line"></i></div><p class="k-cam-msg" id="kCamMsg">카메라를 켜는 중</p></div>':
+ (cam?'<div class="k-cam" id="kCam"><video id="kVideo" muted playsinline aria-hidden="true"></video><div class="k-frame" aria-hidden="true"><i class="c c1"></i><i class="c c2"></i><i class="c c3"></i><i class="c c4"></i></div><p class="k-cam-msg" id="kCamMsg">카메라를 켜는 중</p></div>':
   '<div class="k-pad"><output class="k-num" id="kNum" aria-label="입력한 학번">'+esc(K.typed)+'</output><div class="k-keys" role="group" aria-label="숫자 키">'+[1,2,3,4,5,6,7,8,9].map(n=>kbtn(n,'d'+n,'k-key')).join('')+kbtn('지우기','del','k-key fn')+kbtn('0','d0','k-key')+kbtn('다음','ok','k-key go primary')+'</div></div>')+
  '<p class="k-err" id="kErr" role="alert">'+esc(K.err)+'</p>'+
  '<div class="k-alt">'+(cam?'<p>학생증이 없나요?</p>'+kbtn(ico('keys',22)+'학번으로 입력','pad','k-btn'):'<p>학생증이 있나요?</p>'+kbtn(ico('scan',22)+'카메라로 스캔','cam','k-btn'))+'</div>'
@@ -1108,6 +1121,7 @@ function kBack2(){
 }
 function kDo(a){
  if(a==='home')return kReset();
+ if(a==='full')return kFull();
  if(a==='pad'||a==='cam'){K.mode=a;K.typed='';K.err='';K.fresh=-1;return kRender()}
  if(/^d\d$/.test(a))return kKey(a.slice(1));
  if(a==='del'||a==='ok')return kKey(a);
