@@ -120,7 +120,7 @@ main.content { grid-column: 2; min-height: 0; overflow: auto; }
 /* content pages */
 .page { max-width: 1180px; margin: 0 auto; padding: var(--sp-6) var(--sp-8) var(--sp-10); }
 .page.narrow { max-width: 880px; }
-.sec + .sec { margin-top: var(--sp-8); }
+.sec + .sec, #pplSec > .sec, #pplSec + .sec { margin-top: var(--sp-8); }
 .sec-h { display: flex; align-items: center; gap: var(--sp-3); min-height: 32px; margin-bottom: var(--sp-2); padding: 0 var(--sp-1) 0 var(--sp-4); }
 .sec-h h2 { font-size: var(--fs-md); }
 .sec-h .act { margin-left: auto; display: flex; gap: var(--sp-2); }
@@ -321,6 +321,9 @@ progress { width: 100%; margin-top: var(--sp-4); accent-color: var(--blue); }
 .k-cam { position: relative; flex: 1; min-height: 300px; margin-top: 28px; border-radius: 22px; background: radial-gradient(120% 90% at 50% 40%, #3A3A3C, #1C1C1E); overflow: hidden; }
 .k-cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .4s var(--ease); }
 .k-cam.live video { opacity: 1; }
+.k-cam.mirror video { transform: scaleX(-1); }
+.k-flip { position: absolute; top: 14px; right: 14px; height: 44px; padding: 0 16px; border-radius: 22px; background: rgba(0, 0, 0, .55); box-shadow: none; color: #fff; font-size: .9375rem; font-weight: 600; }
+.k-flip:hover, .k-flip:active { background: rgba(0, 0, 0, .72); }
 .k-frame { position: absolute; left: 50%; top: 50%; width: min(400px, 68%); aspect-ratio: 85.6 / 54; transform: translate(-50%, -50%); border-radius: 18px; outline: 100vmax solid rgba(0, 0, 0, .3); }
 .k-frame .c { position: absolute; width: 44px; height: 44px; border: 4px solid #fff; }
 .k-frame .c1 { left: -2px; top: -2px; border-right: 0; border-bottom: 0; border-radius: 18px 0 0 0; }
@@ -671,7 +674,7 @@ const chip=(s,c='')=>'<span class="chip '+c+'">'+esc(s)+'</span>';
 const btn=(s,a,c='')=>'<button type="button" class="'+c+'" data-do="'+a+'">'+s+'</button>';
 const opt=(v,s,sel=false)=>'<option value="'+esc(v)+'" '+(sel?'selected':'')+'>'+esc(s)+'</option>';
 const table=(cols,rows,empty='표시할 항목이 없습니다.',cls='')=>'<div class="scroll"><table class="'+cls+'"><thead><tr>'+cols.map(s=>'<th scope="col"'+(s.startsWith('<input')?' class="pick"':'')+'>'+s+'</th>').join('')+'</tr></thead><tbody>'+(rows||'<tr><td class="empty" colspan="'+cols.length+'">'+empty+'</td></tr>')+'</tbody></table></div>';
-let c=config(),m=null,tab=0,groups=[],isDemo=false,dirty=false,timer,job='master',filter='',term='',pplTerm='';
+let c=config(),m=null,tab=0,groups=[],isDemo=false,dirty=false,timer,job='master',filter='',term='',pplTerm='',pplOpen=false;
 let lookup=null,editDirty=false,bookTerm='',chosen=new Set(),visible=[],results=[],requests=[],reqId=null,issues=[],reqPicked=new Set();
 const tabs=['master','teachers','books','check'],titles=['원생 명단','선생님 연결','교재','신청 내역'];
 const symbols={
@@ -692,6 +695,7 @@ const symbols={
  demo:'M7 4.5v15l12-7.5z',
  x:'M6.5 6.5l11 11M17.5 6.5l-11 11',
  back:'M14.5 5.5 8 12l6.5 6.5',
+ flip:'M4.5 12a7.5 7.5 0 0 1 13-5.1M19.5 12a7.5 7.5 0 0 1-13 5.1M17.5 3.5v3.4h-3.4M6.5 20.5v-3.4h3.4',
  keys:'M4 6.5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zM7 10.5h.01M10.5 10.5h.01M14 10.5h.01M17 10.5h.01M8 14h8'
 };
 function ico(n,s=18){return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+symbols[n]+'"/></svg>'}
@@ -758,18 +762,16 @@ function start(){
 }
 
 function masterPage(){
- const ok=m.states.get('재원')||0,rest=m.people.size-ok,t=tally(),free=groups.filter(g=>g.free).length,totals=new Map();
+ const t=tally(),totals=new Map();
  for(const g of groups){let a=totals.get(g.slot)||[0,0,0,0];a[0]++;a[1]+=g.count;a[2]+=g.free?g.count:0;a[3]+=g.hold?1:0;totals.set(g.slot,a)}
  root.innerHTML='<div class="page narrow">'+
  sect('명단',isDemo?'':btn(ico('up',16)+'명단 바꾸기','master'),'<div class="group">'+
-  gr('원생',m.people.size+'명')+
-  gr('수업 조합',groups.length+'개'+(free?' <span class="sub">· 자율수업 '+free+'개</span>':''))+
-  gr('신청 가능','재원 '+ok+'명'+(rest?' <span class="sub">· 그 외 '+rest+'명은 신청 보류</span>':''))+
+  gr('원생',m.people.size+'명','<button type="button" class="plain small" data-do="pplToggle" aria-expanded="'+pplOpen+'" aria-controls="pplSec">'+(pplOpen?'명단 닫기':'명단 보기')+'</button>')+
   (t.held?gr('엑셀 원본 확인',t.held+'개',btn('확인 목록','held','plain small')):'')+'</div>')+
+ '<div id="pplSec"'+(pplOpen?'':' hidden')+'>'+sect('원생 목록 '+m.people.size+'명','<input type="search" id="pq" class="find" aria-label="원생 검색" placeholder="학번·이름 검색" value="'+esc(pplTerm)+'">','<div class="group" id="ppl"></div><p class="foot-note" id="pqN" aria-live="polite"></p>')+'</div>'+
  sect('과목 영역 '+m.slots.length+'개','','<div class="group">'+table(['원본 영역','수업 조합','수강 인원','자율 신청','원본 확인'],[...totals].map(([k,a])=>'<tr><td class="lead">'+esc(k)+'</td>'+a.map(n=>'<td class="num">'+n+'</td>').join('')+'</tr>').join(''))+'</div>'+(t.held?'<p class="foot-note">원본 확인이 필요한 조합은 자동 연결에서 빠집니다.</p>':''))+
- sect('원생 목록 '+m.people.size+'명','<input type="search" id="pq" class="find" aria-label="원생 검색" placeholder="학번·이름 검색" value="'+esc(pplTerm)+'">','<div class="group" id="ppl"></div><p class="foot-note" id="pqN" aria-live="polite"></p>')+
  '</div>';
- $('pq').oninput=e=>{pplTerm=e.target.value;pplTable()};pplTable()
+ $('pq').oninput=e=>{pplTerm=e.target.value;pplTable()};if(pplOpen)pplTable()
 }
 const subjectsOf=p=>[...new Set(p.keys.map(k=>{const g=m.groups.get(k);return g.subject||g.slot}))].join(' · ');
 function pplTable(){
@@ -842,7 +844,7 @@ function commit(el,step){
 
 function adopt(newM){
  check(!c.sig||newM.sig===c.sig,'이전 설정과 과목 열 구성이 다릅니다. 기존 설정을 저장하고 초기화한 후 다시 시도하세요.');
- lookup=null;results=[];requests=[];issues=[];reqPicked.clear();reqId=null;chosen.clear();m=newM;groups=[...m.groups.values()];c.sig=m.sig;term=filter=pplTerm='';$('lookupNo').value='';draw(0)
+ lookup=null;results=[];requests=[];issues=[];reqPicked.clear();reqId=null;chosen.clear();m=newM;groups=[...m.groups.values()];c.sig=m.sig;term=filter=pplTerm='';pplOpen=false;$('lookupNo').value='';draw(0)
 }
 async function startDemo(){
  if((dirty||m||c.sig||c.books.length)&&!await ask('현재 명단과 설정을 지우고 가상 명단으로 연습할까요?','연습 시작'))return;
@@ -1007,7 +1009,10 @@ function runLookup(){
 const reasons=[['absent','미수령','외박·외진 등'],['change','수업 변경',''],['new','신규 입소',''],['lost','분실',''],['damaged','훼손',''],['etc','기타','']];
 const reasonName=id=>(reasons.find(r=>r[0]===id)||['','기타'])[1];
 const ID_LEN=4;/* 학번은 숫자 4자리 */
-let K=null,kStream=null,kLoop=0,kIdle=0,kBack=0,kTick=0,kHold=0,kLast='',kBuf='',kBufAt=0,kHit={v:'',t:0},kCanvas=null,kTurn=0;
+let K=null,kStream=null,kLoop=0,kIdle=0,kBack=0,kTick=0,kHold=0,kLast='',kBuf='',kBufAt=0,kHits=new Map(),kCanvas=null,kCanvas2=null,kTurn=0,kGen=0,kFacing='',kMsgT=0,kMsgUntil=0,kMsgI=0;
+const kTips=['학생증 바코드를 찾는 중','흐리게 보이면 학생증을 조금 떼어 주세요','바코드가 틀 안에 가로로 들어오게 해 주세요'];
+/* 카메라 방향: 고른 값이 있으면 그것, 없으면 태블릿·PC는 화면 쪽(앞) 카메라, 휴대폰은 뒤 카메라 */
+const kFace=()=>{if(kFacing)return kFacing;let s='';try{s=localStorage.getItem('cmDesk.kioskCamera')||''}catch{}return kFacing=['user','environment'].includes(s)?s:Math.min(screen.width,screen.height)>=600?'user':'environment'};
 const kSteps=['scan','reason','pick','done'];
 const kbtn=(s,a,c='')=>'<button type="button" class="'+c+'" data-k="'+a+'">'+s+'</button>';
 const kDay=d=>{const [,mo,da]=String(d).split('-');return (+mo)+'월 '+(+da)+'일'};
@@ -1073,8 +1078,8 @@ function kRows(){
 }
 function kScan(){
  const cam=K.mode==='cam';
- return '<h1 class="k-h" tabindex="-1">'+(cam?'학생증을 카메라에 대 주세요':'학번을 입력해 주세요')+'</h1><p class="k-sub">'+(cam?'바코드가 틀 안에 들어오면 바로 넘어가요':'학생증에 적힌 숫자를 눌러 주세요')+'</p>'+
- (cam?'<div class="k-cam" id="kCam"><video id="kVideo" muted playsinline aria-hidden="true"></video><div class="k-frame" aria-hidden="true"><i class="c c1"></i><i class="c c2"></i><i class="c c3"></i><i class="c c4"></i></div><p class="k-cam-msg" id="kCamMsg">카메라를 켜는 중</p></div>':
+ return '<h1 class="k-h" tabindex="-1">'+(cam?'학생증 바코드를 보여 주세요':'학번을 입력해 주세요')+'</h1><p class="k-sub">'+(cam?'바코드가 틀 안에 들어오면 바로 넘어가요':'학생증에 적힌 숫자를 눌러 주세요')+'</p>'+
+ (cam?'<div class="k-cam" id="kCam"><video id="kVideo" muted playsinline aria-hidden="true"></video><div class="k-frame" aria-hidden="true"><i class="c c1"></i><i class="c c2"></i><i class="c c3"></i><i class="c c4"></i></div><p class="k-cam-msg" id="kCamMsg">카메라를 켜는 중</p><button type="button" class="k-flip" data-k="flip" hidden>'+ico('flip',20)+'카메라 전환</button></div>':
   '<div class="k-pad"><output class="k-num" id="kNum" aria-label="입력한 학번">'+esc(K.typed)+'</output><div class="k-keys" role="group" aria-label="숫자 키">'+[1,2,3,4,5,6,7,8,9].map(n=>kbtn(n,'d'+n,'k-key')).join('')+kbtn('지우기','del','k-key fn')+kbtn('0','d0','k-key')+kbtn('다음','ok','k-key go primary')+'</div></div>')+
  '<p class="k-err" id="kErr" role="alert">'+esc(K.err)+'</p>'+
  '<div class="k-alt">'+(cam?'<p>학생증이 없나요?</p>'+kbtn(ico('keys',22)+'학번으로 입력','pad','k-btn'):'<p>학생증이 있나요?</p>'+kbtn(ico('scan',22)+'카메라로 스캔','cam','k-btn'))+'</div>'
@@ -1139,6 +1144,7 @@ function kBack2(){
 function kDo(a){
  if(a==='home')return kReset();
  if(a==='full')return kFull();
+ if(a==='flip')return kFlip();
  if(a==='pad'||a==='cam'){K.mode=a;K.typed='';K.err='';K.fresh=-1;return kRender()}
  if(/^d\d$/.test(a))return kKey(a.slice(1));
  if(a==='del'||a==='ok')return kKey(a);
@@ -1158,29 +1164,47 @@ async function kCamStart(){
  const off=t=>{$('kCam')?.classList.add('off');msg(t);$('kLeft').querySelector('[data-k="pad"]')?.classList.add('primary')};
  if(kStream)return;
  if(!navigator.mediaDevices?.getUserMedia)return off('이 기기에서는 카메라로 읽을 수 없어요. 학번으로 입력해 주세요.');
- let detect=null;
+ const gen=++kGen;
+ /* 안드로이드 크롬 등에는 내장 BarcodeDetector가 있다. 앞 카메라처럼 흐리거나 작은 바코드는 놓칠 때가 있어
+    학생증 틀 부분을 키운 화면과 ZXing 읽기를 함께 쓴다. */
+ let bd=null;
  try{
   if('BarcodeDetector' in window){
    const want=['code_128','code_39','code_93','codabar','ean_13','ean_8','itf','upc_a','upc_e'];
    const formats=(await BarcodeDetector.getSupportedFormats()).filter(f=>want.includes(f));
-   if(formats.length){const d=new BarcodeDetector({formats});detect=async v=>(await d.detect(v)).map(x=>x.rawValue)}
+   if(formats.length)bd=new BarcodeDetector({formats})
   }
  }catch{}
- if(!detect&&kReader())detect=async v=>{const t=kRead(v);return t?[t]:[]};
- if(!detect)return off('이 기기에서는 카메라로 읽을 수 없어요. 학번으로 입력해 주세요.');
+ const zx=kReader();
+ if(!bd&&!zx)return off('이 기기에서는 카메라로 읽을 수 없어요. 학번으로 입력해 주세요.');
  try{
-  const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
-  const v=$('kVideo');
-  if(!K||K.step!=='scan'||K.mode!=='cam'||!v){stream.getTracks().forEach(t=>t.stop());return}
+  const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:kFace()},width:{ideal:1920},height:{ideal:1080}},audio:false});
+  const v=$('kVideo'),cam=$('kCam');
+  if(gen!==kGen||!K||K.step!=='scan'||K.mode!=='cam'||!v||!cam){stream.getTracks().forEach(t=>t.stop());return}
   kStream=stream;
-  try{const tr=stream.getVideoTracks()[0];if(tr.getCapabilities?.().focusMode?.includes('continuous'))await tr.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch{}
-  v.srcObject=stream;await v.play();$('kCam').classList.add('live');msg('학생증 바코드를 찾는 중');
+  const tr=stream.getVideoTracks()[0];
+  try{if(tr.getCapabilities?.().focusMode?.includes('continuous'))await tr.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch{}
+  /* 앞 카메라와 PC 웹캠은 거울처럼 보여야 학생증을 맞추기 쉽다 */
+  cam.classList.toggle('mirror',tr.getSettings?.().facingMode!=='environment');
+  v.srcObject=stream;await v.play();if(gen!==kGen)return;cam.classList.add('live');
+  kMsgI=0;kMsgUntil=0;msg(kTips[0]);clearInterval(kMsgT);kMsgT=setInterval(()=>{if(Date.now()<kMsgUntil)return;kMsgI=(kMsgI+1)%kTips.length;msg(kTips[kMsgI])},4000);
+  try{const n=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput').length,f=cam.querySelector('.k-flip');if(f&&gen===kGen)f.hidden=n<2}catch{}
+  const read=async src=>(await bd.detect(src)).map(x=>x.rawValue);let turn=0;
   const tick=async()=>{
-   if(!kStream)return;
-   try{for(const raw of await detect(v))kSeen(raw)}catch{}
-   if(kStream)kLoop=setTimeout(tick,120)
+   if(gen!==kGen)return;
+   try{
+    let vals=bd?await read(v):[];
+    if(!vals.length&&bd&&turn%2&&gen===kGen){const cv=kCrop(v);if(cv)vals=await read(cv)}
+    if(!vals.length&&zx&&gen===kGen){const t=kRead(v);if(t)vals=[t]}
+    turn++;if(gen===kGen)for(const raw of vals)kSeen(raw)
+   }catch{}
+   if(gen===kGen)kLoop=setTimeout(tick,100)
   };tick()
- }catch{off('카메라를 켜지 못했어요. 학번으로 입력해 주세요.')}
+ }catch{if(gen===kGen)off('카메라를 켜지 못했어요. 학번으로 입력해 주세요.')}
+}
+function kFlip(){
+ kFacing=kFace()==='user'?'environment':'user';try{localStorage.setItem('cmDesk.kioskCamera',kFacing)}catch{}
+ kStop();$('kCam')?.classList.remove('live','off');const e=$('kCamMsg');if(e)e.textContent='카메라를 바꾸는 중';kCamStart()
 }
 /* 바코드 읽기(BarcodeDetector가 없는 아이폰 사파리 등). 화면의 학생증 틀 부분만 잘라 가로줄을 골라 읽는다. */
 let kZX=null;
@@ -1195,27 +1219,54 @@ function kReader(){
  }catch{kZX=false}
  return kZX
 }
-function kRead(v){
- const vw=v.videoWidth||v.width,vh=v.videoHeight||v.height,cam=$('kCam'),fr=cam?.querySelector('.k-frame');if(!vw||!vh||!fr)return '';
+/* 화면의 학생증 틀이 비디오의 어디에 해당하는지(정수 픽셀). 거울 화면이면 좌우를 뒤집는다. */
+function kRect(v){
+ const vw=v.videoWidth||v.width,vh=v.videoHeight||v.height,cam=$('kCam'),fr=cam?.querySelector('.k-frame');if(!vw||!vh||!fr)return null;
  const cb=cam.getBoundingClientRect(),fb=fr.getBoundingClientRect(),s=Math.max(cb.width/vw,cb.height/vh);
  let w=fb.width/s*1.3,h=fb.height/s*1.3,x=(fb.left+fb.width/2-cb.left-cb.width/2)/s+vw/2-w/2,y=(fb.top+fb.height/2-cb.top-cb.height/2)/s+vh/2-h/2;
- x=Math.max(0,x);y=Math.max(0,y);w=Math.min(vw-x,w);h=Math.min(vh-y,h);
+ if(cam.classList.contains('mirror'))x=vw-x-w;
+ /* 정수 픽셀로 잘라야 브라우저가 다시 보간하며 막대를 흐리게 만들지 않는다 */
+ x=Math.max(0,Math.round(x));y=Math.max(0,Math.round(y));w=Math.min(vw-x,Math.round(w));h=Math.min(vh-y,Math.round(h));
+ return w>0&&h>0?{x,y,w,h}:null
+}
+/* BarcodeDetector용: 틀 부분을 최대 2배로 키운 화면 */
+function kCrop(v){
+ const R=kRect(v);if(!R)return null;const z=Math.min(2,1600/R.w),cw=Math.round(R.w*z),ch=Math.round(R.h*z);
+ kCanvas2||=document.createElement('canvas');kCanvas2.width=cw;kCanvas2.height=ch;
+ kCanvas2.getContext('2d').drawImage(v,R.x,R.y,R.w,R.h,0,0,cw,ch);return kCanvas2
+}
+function kRead(v){
+ const R=kRect(v);if(!R)return '';const {x,y,w,h}=R;
  const k=Math.min(1,1280/w),cw=Math.round(w*k),ch=Math.round(h*k);
  kCanvas||=document.createElement('canvas');kCanvas.width=cw;kCanvas.height=ch;
  const g=kCanvas.getContext('2d',{willReadFrequently:true});g.drawImage(v,x,y,w,h,0,0,cw,ch);
  const px=g.getImageData(0,0,cw,ch).data,gray=new Uint8ClampedArray(cw*ch);
  for(let i=0,p=0;i<gray.length;i++,p+=4)gray[i]=(px[p]*77+px[p+1]*150+px[p+2]*29)>>8;
- /* 가로줄(번갈아 세로줄)을 일정 간격으로 훑어, 바코드처럼 생긴 구간만 잘라 읽는다 */
- const vert=kTurn++%2===1,len=vert?ch:cw,span=vert?cw:ch,step=Math.max(2,Math.round(span/80)),line=new Uint8ClampedArray(len);
- for(let at=step>>1;at<span;at+=step){
-  for(let i=0;i<len;i++)line[i]=vert?gray[i*cw+at]:gray[at*cw+i];
+ /* 가로줄(번갈아 세로줄)을 일정 간격으로 훑어, 바코드처럼 생긴 구간만 잘라 읽는다.
+    한 줄은 막대 방향으로 이웃 5줄을 평균해 잡티를 줄인다(어둡고 거친 앞 카메라 화면).
+    세 프레임 중 두 번은 가로, 한 번은 세로로 읽고, 훑는 줄의 위치도 번갈아 바꾼다. */
+ const turn=kTurn++,vert=turn%3===2,band=2,len=vert?ch:cw,span=vert?cw:ch,step=Math.max(2,Math.round(span/80)),line=new Uint8ClampedArray(len);
+ /* 가운데 줄부터 바깥으로 훑고, 느린 태블릿에서도 화면이 멈추지 않게 한 프레임에 40ms까지만 쓴다 */
+ const t0=performance.now(),mid=Math.round(span/2)+((turn/3|0)%2)*(step>>1);
+ for(let k=0;k<span/step+2;k++){
+  const at=mid+(k%2?-1:1)*((k+1)>>1)*step;if(at<0||at>=span)continue;if(k&&performance.now()-t0>40)break;
+  const a0=Math.max(0,at-band),a1=Math.min(span-1,at+band),nb=a1-a0+1;
+  for(let i=0;i<len;i++){let s=0;for(let a=a0;a<=a1;a++)s+=vert?gray[i*cw+a]:gray[a*cw+i];line[i]=s/nb}
   const t=kLine(line);if(t)return t
  }
  return ''
 }
+/* 각 점 앞뒤 r칸의 최솟값·최댓값(밀어 가는 창, 한 줄에 한 번만 훑는다) */
+function kMinMax(line,n,r,lo,hi){
+ const qa=new Int32Array(n),qb=new Int32Array(n);let ha=0,ta=0,hb=0,tb=0,j=0;
+ for(let i=0;i<n;i++){
+  for(const e=Math.min(n-1,i+r);j<=e;j++){const q=line[j];while(ta>ha&&line[qa[ta-1]]>=q)ta--;qa[ta++]=j;while(tb>hb&&line[qb[tb-1]]<=q)tb--;qb[tb++]=j}
+  while(qa[ha]<i-r)ha++;while(qb[hb]<i-r)hb++;lo[i]=line[qa[ha]];hi[i]=line[qb[hb]]
+ }
+}
 function kLine(line){
  const n=line.length,r=12,lo=new Uint8ClampedArray(n),hi=new Uint8ClampedArray(n),sharp=new Uint8ClampedArray(n);
- for(let i=0;i<n;i++){let a=255,b=0;for(let j=Math.max(0,i-r),e=Math.min(n-1,i+r);j<=e;j++){const q=line[j];if(q<a)a=q;if(q>b)b=q}lo[i]=a;hi[i]=b;sharp[i]=b-a<40?255:(line[i]-a)*255/(b-a)}
+ kMinMax(line,n,r,lo,hi);for(let i=0;i<n;i++){const a=lo[i],b=hi[i];sharp[i]=b-a<40?255:(line[i]-a)*255/(b-a)}
  /* 어두운 칸과 밝은 칸의 길이(run)를 구하고, 긴 흰 칸(조용한 여백)으로 구간을 나눈다 */
  const runs=[];let cur=-1,st=0;
  for(let i=0;i<=n;i++){const d=i<n&&sharp[i]<128?1:0;if(i===n||d!==cur){if(cur>=0)runs.push([cur,st,i-st]);cur=d;st=i}}
@@ -1228,6 +1279,8 @@ function kLine(line){
   while(sg.length&&!sg[sg.length-1][0])sg.pop();
   if(sg.filter(q=>q[0]).length<10)continue;
   const a=sg[0][1],b=sg[sg.length-1][1]+sg[sg.length-1][2];
+  /* 흰 종이 위 검은 막대는 밝기 차가 크다. 어두운 배경의 잡티 구간은 건너뛴다 */
+  let lo2=255,hi2=0;for(let i=a;i<b;i++){const q=line[i];if(q<lo2)lo2=q;if(q>hi2)hi2=q}if(hi2-lo2<48)continue;
   for(const z of unit<4?[1,2]:[1])for(const src of [sharp,line]){
    /* 앞뒤에 넉넉한 흰 여백을 붙이고, 막대가 가늘면 2배로 늘려 읽는다 */
    const pad=Math.max(24,unit*16)*z,w=(b-a)*z+pad*2,img=new Uint8ClampedArray(w*2).fill(255),from=Math.max(0,a-unit*3),to=Math.min(n-1,b+unit*3);
@@ -1237,11 +1290,16 @@ function kLine(line){
  }
  return ''
 }
-function kStop(){clearTimeout(kLoop);if(kStream){kStream.getTracks().forEach(t=>t.stop());kStream=null}}
+function kStop(){kGen++;clearTimeout(kLoop);clearInterval(kMsgT);kHits.clear();if(kStream){kStream.getTracks().forEach(t=>t.stop());kStream=null}}
 function kSeen(raw){
- const no=String(raw).replace(/\D/g,''),t=Date.now();if(no.length!==ID_LEN)return;
- if(kHit.v===no&&t-kHit.t<2000){kHit={v:'',t:0};kScanned(no)}else kHit={v:no,t}
+ const no=String(raw).replace(/\D/g,''),t=Date.now();if(!no)return;
+ for(const [k,at] of kHits)if(t-at>3000)kHits.delete(k);
+ /* 같은 값을 3초 안에 두 번 읽어야 넘어간다. 한 번 잘못 읽은 값으로 접수하지 않게 한다. */
+ if(!kHits.has(no)){kHits.set(no,t);if(no.length===ID_LEN)kHint('그대로 잠깐만 있어 주세요',1500);return}
+ kHits.clear();
+ if(no.length===ID_LEN)kScanned(no);else kHint('이 바코드로는 학번을 찾을 수 없어요. 학번으로 입력해 주세요.',4000)
 }
+function kHint(t,ms){const el=$('kCamMsg');if(el)el.textContent=t;kMsgUntil=Date.now()+ms}
 function kScanned(raw){
  const no=String(raw).replace(/\D/g,'');if(!no||no===kLast)return;
  kLast=no;setTimeout(()=>{if(kLast===no)kLast=''},3000);kEnter(no)
@@ -1327,7 +1385,7 @@ async function readFile(file){
 }
 async function reset(){
  if(!await ask('명단과 연결 설정을 모두 비울까요? 저장하지 않은 변경은 사라집니다.','모두 비우기'))return;
- lookup=null;results=[];requests=[];issues=[];reqPicked.clear();reqId=null;chosen.clear();c=config();m=null;groups=[];dirty=isDemo=false;term=filter=pplTerm='';$('lookupNo').value='';draw(0)
+ lookup=null;results=[];requests=[];issues=[];reqPicked.clear();reqId=null;chosen.clear();c=config();m=null;groups=[];dirty=isDemo=false;term=filter=pplTerm='';pplOpen=false;$('lookupNo').value='';draw(0)
 }
 function saveConfig(){
  const blob=new Blob([JSON.stringify(validate(c),null,2)],{type:'application/json'});
@@ -1349,6 +1407,7 @@ function dispatch(a,el){
   case 'requests':return openReq();
   case 'reqDone':{const r=requests.find(x=>x.id===reqId);if(r){r.done=true;nav();reqBar();note('확인 완료로 표시했습니다. 지급 기록과 재고는 바뀌지 않습니다.')}return}
   case 'reqList':return toList();
+  case 'pplToggle':{pplOpen=!pplOpen;const s=$('pplSec'),b=document.querySelector('[data-do="pplToggle"]');if(s)s.hidden=!pplOpen;if(b){b.setAttribute('aria-expanded',pplOpen);b.textContent=pplOpen?'명단 닫기':'명단 보기'}if(pplOpen)pplTable();return}
   case 'reqDelSel':{const n=reqPicked.size;if(!n)return;ask('학생 신청 '+n+'건을 지울까요? 지운 신청은 되돌릴 수 없어요. 지급 기록은 그대로 남아요.','지우기').then(ok=>{if(!ok)return;requests=requests.filter(r=>!reqPicked.has(r.id));if(!requests.some(r=>r.id===reqId))reqId=null;reqPicked.clear();nav();if(tab===3)run();note('학생 신청 '+n+'건을 지웠습니다.')});return}
   case 'prior':{const no=norm(lookup?.number),r=results.find(x=>x.b.id===lookup.sel);if(!r)return;ask('학번 '+no+' 학생이 “'+r.b.name+'”을 수업에서 이미 받았다고 기록할까요? 지급 기록 1회로 남아요.','기록').then(ok=>{if(!ok)return;issues.push({no,bookId:r.b.id,day:'',at:Date.now(),prior:true});run();note('이전 지급을 기록했습니다.')});return}
   case 'add':return editBook(c.books.length);
