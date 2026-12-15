@@ -262,6 +262,7 @@ button.plain.danger:hover { background: var(--bad-tint); }
 
 /* sheets */
 dialog { width: min(620px, 94vw); max-height: 88dvh; padding: var(--sp-6); border: 0; border-radius: var(--r-xl); background: var(--bg); color: var(--label); box-shadow: var(--lift); }
+dialog.wide { width: min(760px, 94vw); }
 dialog::backdrop { background: rgba(0, 0, 0, .22); }
 #ask { width: min(420px, 92vw); }
 #ask p { font-size: var(--fs-md); line-height: 1.5; }
@@ -642,6 +643,7 @@ function endDate(start){
  const [y,m,d]=start.split('-').map(Number),last=new Date(y,m+1,0).getDate();
  return today(new Date(y,m,d>last?last:d-1))
 }
+const SUBJECTS=['국어','수학','영어','통합사회','통합과학','논술'];
 const config=()=>({v:1,review:{},sig:'',teachers:{},books:[],staff:[]});
 function validate(c){
  check(c&&c.v===1&&typeof c.sig==='string'&&c.teachers&&Object.getPrototypeOf(c.teachers)===Object.prototype&&Array.isArray(c.books),'설정 파일을 확인하세요.');
@@ -654,10 +656,10 @@ function validate(c){
  }
  const pending=Object.entries(c.review||{});
  check(pending.every(([k,v])=>k.startsWith('[')&&typeof v==='string'&&v.length<=100),'담당 변경 기록을 확인하세요.');
- const staff=c.staff??[],names=new Set();
- check(Array.isArray(staff)&&staff.every(s=>s&&typeof s.name==='string'&&s.name.trim()&&s.name.length<=100&&Array.isArray(s.areas)&&s.areas.every(a=>typeof a==='string'&&a.length<=100)),'선생님 명단을 확인하세요.');
+ const staff=c.staff??[],names=new Set(),subs=s=>s.subjects??s.areas??[];
+ check(Array.isArray(staff)&&staff.every(s=>s&&typeof s.name==='string'&&s.name.trim()&&s.name.length<=100&&Array.isArray(subs(s))),'선생님 명단을 확인하세요.');
  for(const s of staff){check(!names.has(s.name.trim()),'선생님 명단에 같은 이름이 있습니다.');names.add(s.name.trim())}
- return {v:1,review:Object.fromEntries(pending.filter(([k])=>c.books.some(b=>b.keys.includes(k)))),sig:c.sig,teachers:Object.fromEntries(t),books:c.books.map(({name,id,barcode,start,keys})=>({name,id,barcode,start,keys})),staff:staff.map(s=>({name:s.name.trim(),areas:[...new Set(s.areas)]}))}
+ return {v:1,review:Object.fromEntries(pending.filter(([k])=>c.books.some(b=>b.keys.includes(k)))),sig:c.sig,teachers:Object.fromEntries(t),books:c.books.map(({name,id,barcode,start,keys})=>({name,id,barcode,start,keys})),staff:staff.map(s=>({name:s.name.trim(),subjects:SUBJECTS.filter(x=>subs(s).includes(x))}))}
 }
 function eligibility(m,c,p,b,day,count=0,lost=false){
  const prior=p.keys.filter(k=>b.keys.includes(k)&&!m.groups.get(k).hold&&c.teachers[k]&&!(k in (c.review||{})));
@@ -670,7 +672,7 @@ function eligibility(m,c,p,b,day,count=0,lost=false){
  return [count===1?'재지급 가능':'최초 신청 가능',true]
 }
 function demoRows(){return [
- ['상태','학번','성명','독서','그룹명','조합','자율선택1','그룹명','조합','문학','그룹명','조합','문학','그룹명','조합'],
+ ['상태','학번','성명','국어','그룹명','조합','자율선택1','그룹명','조합','수학','그룹명','조합','국어','그룹명','조합'],
  ['재원','1001','가상학생 가','독서','A독서','㉠','심화수학','수학A','●','','','','문학','A문학','㉡'],
  ['재원','1002','가상학생 나','독서','A독서','㉡','심화수학','수학A','●','','','','문학','A문학','㉡'],
  ['재원','1003','가상학생 다','독서','B독서','㉠','','','','','','','문학','B문학','㉠'],
@@ -728,7 +730,7 @@ const sect=(title,act,body)=>'<section class="sec"><div class="sec-h"><h2>'+titl
 const gr=(k,v,end='')=>'<div class="gr"><span class="k">'+k+'</span><span class="v">'+v+'</span>'+(end?'<span class="end">'+end+'</span>':'')+'</div>';
 function note(t){clearTimeout(timer);const el=$('toast');el.classList.remove('on');el.textContent='';requestAnimationFrame(()=>{el.textContent=t;el.classList.add('on')});timer=setTimeout(()=>{el.classList.remove('on');el.textContent=''},5000)}
 function show(s){modal.innerHTML=s;modal.setAttribute('aria-label',modal.querySelector('h2')?.textContent||'작업 창');if(!modal.open)modal.showModal()}
-function hide(){editDirty=false;editMsg='';modal.oninput=null;modal.oncancel=null;modal.onclick=null;modal.close();modal.innerHTML=''}
+function hide(){editDirty=false;editMsg='';modal.classList.remove('wide');modal.oninput=null;modal.oncancel=null;modal.onclick=null;modal.close();modal.innerHTML=''}
 const closer=(s='닫기')=>'<div class="act">'+btn(s,'close','plain')+'</div>';
 function err(e){show('<div class="head"><h2>처리하지 못했어요</h2></div><p>'+esc(e.message||e)+'</p><p class="sub">기존 명단과 설정은 그대로입니다.</p><div class="actions"><div class="right">'+btn('닫기','close','primary')+'</div></div>')}
 function ask(msg,yes='확인',one=false){
@@ -825,44 +827,48 @@ function rowHtml(g,i){
   teacherSelect(g,i,label)+(rev?'<div class="line"><span class="sub">이전 담당 '+esc(c.review[g.k]||'미지정')+'</span>'+btn('교재 확인','review'+i,'plain small')+'</div>':'');
  return '<tr data-row="'+i+'"><td class="pick">'+(g.hold?'':'<input type="checkbox" aria-label="'+label+' 선택" data-pick="'+i+'"'+(chosen.has(i)?' checked':'')+'>')+'</td><td class="lead">'+esc(g.slot)+'</td><td>'+esc(g.subject||'값 없음')+'</td><td>'+esc(g.group||'값 없음')+'</td><td>'+(g.free?chip('● 자율','good'):esc(g.combo||'값 없음'))+'</td><td class="num">'+g.count+'명</td><td class="who">'+who+'</td></tr>'
 }
-/* 선생님 명단: 선생님마다 맡는 과목 영역. 담당 선생님 목록에는 수업의 과목 영역에 맞는 선생님만 나오고, 자율 선택(●)은 모든 선생님이 나온다. */
+/* 선생님 명단: 선생님마다 맡는 과목(SUBJECTS 중에서). 담당 선생님 목록에는 수업의 과목 영역과 과목이 맞는 선생님만 나오고,
+   자율 선택(●)과 어느 과목에도 맞지 않는 과목 영역에는 모든 선생님이 나온다. */
 const areaOf=g=>{try{const a=JSON.parse(g.k)[0];return typeof a==='string'&&a?a:g.slot}catch{return g.slot}};
 const openArea=g=>g.free||/자율/.test(areaOf(g));
+/* areaSubjects: 과목 영역 이름으로 과목 찾기: "국어", "국어 (2)", "수학A"처럼 과목명을 품거나 "사회"처럼 과목명의 일부이면 맞는다 */
+const areaSubjects=area=>{const core=String(area).replace(/[\s\d()]/g,'');return SUBJECTS.filter(s=>area.includes(s)||core.length>=2&&s.includes(core))};
+const subjectsFor=g=>openArea(g)?[]:areaSubjects(areaOf(g));
 const byName=(a,b)=>a.localeCompare(b,'ko');
-const teachersFor=g=>{const a=areaOf(g),all=openArea(g);return c.staff.filter(s=>all||s.areas.includes(a)).map(s=>s.name).sort(byName)};
-/* 이전 설정 파일처럼 명단이 없으면, 이미 지정된 담당 선생님을 맡은 과목 영역과 함께 명단에 넣는다 */
+const teachersFor=g=>{const subs=subjectsFor(g);return c.staff.filter(s=>!subs.length||s.subjects.some(x=>subs.includes(x))).map(s=>s.name).sort(byName)};
+/* 이전 설정 파일처럼 명단이 없으면, 이미 지정된 담당 선생님을 맡은 수업의 과목과 함께 명단에 넣는다 */
 function syncStaff(){
  if(!Array.isArray(c.staff))c.staff=[];
  const add=new Map();
  for(const [k,name] of Object.entries(c.teachers)){
   if(c.staff.some(s=>s.name===name))continue;
-  const a=add.get(name)||new Set(),g=m?.groups.get(k);if(g&&!g.hold&&!/자율/.test(areaOf(g)))a.add(areaOf(g));add.set(name,a)
+  const a=add.get(name)||new Set(),g=m?.groups.get(k);if(g&&!g.hold)subjectsFor(g).forEach(x=>a.add(x));add.set(name,a)
  }
- for(const [name,a] of add)c.staff.push({name,areas:[...a]})
+ for(const [name,a] of add)c.staff.push({name,subjects:SUBJECTS.filter(x=>a.has(x))})
 }
 function teacherSelect(g,i,label){
  const cur=c.teachers[g.k]||'',names=teachersFor(g),attr=' data-index="'+i+'" aria-label="'+label+' 담당 선생님"';
- if(!cur&&!names.length)return '<select'+attr+' disabled>'+opt('','이 영역 선생님 없음')+'</select>';
- return '<select'+attr+(cur?'':' class="unset"')+'>'+opt('',cur?'미지정':'선생님 선택',!cur)+(cur&&!names.includes(cur)?opt(cur,cur+' (영역 밖)',true):'')+names.map(n=>opt(n,n,n===cur)).join('')+'</select>'
+ if(!cur&&!names.length)return '<select'+attr+' disabled>'+opt('','이 과목 선생님 없음')+'</select>';
+ return '<select'+attr+(cur?'':' class="unset"')+'>'+opt('',cur?'미지정':'선생님 선택',!cur)+(cur&&!names.includes(cur)?opt(cur,cur+' (과목 밖)',true):'')+names.map(n=>opt(n,n,n===cur)).join('')+'</select>'
 }
 function staffEditor(){
  syncStaff();
- const areas=[...new Set([...groups.filter(g=>!g.hold&&!/자율/.test(areaOf(g))).map(areaOf),...c.staff.flatMap(s=>s.areas)])].filter(a=>a&&a!=='-').sort(byName);
- const draft=c.staff.map(s=>({name:s.name,orig:s.name,areas:[...s.areas]})).sort((a,b)=>byName(a.name,b.name));
- const row=(s,i)=>'<div class="st-row"><input class="st-name" data-stname="'+i+'" maxlength="100" autocomplete="off" aria-label="선생님 이름" value="'+esc(s.name)+'"><div class="st-areas" role="group" aria-label="'+esc(s.name||'선생님')+' 과목 영역">'+(areas.length?areas.map(a=>'<label class="tg"><input type="checkbox" data-starea="'+i+'" value="'+esc(a)+'"'+(s.areas.includes(a)?' checked':'')+'><span>'+esc(a)+'</span></label>').join(''):'<span class="sub">과목 영역 없음</span>')+'</div><button type="button" class="plain small danger" data-stdel="'+i+'" aria-label="'+esc(s.name||'선생님')+' 삭제">삭제</button></div>';
+ const draft=c.staff.map(s=>({name:s.name,orig:s.name,subjects:[...s.subjects]})).sort((a,b)=>byName(a.name,b.name));
+ const row=(s,i)=>'<div class="st-row"><input class="st-name" data-stname="'+i+'" maxlength="100" autocomplete="off" aria-label="선생님 이름" value="'+esc(s.name)+'"><div class="st-areas" role="group" aria-label="'+esc(s.name||'선생님')+' 과목">'+SUBJECTS.map(a=>'<label class="tg"><input type="checkbox" data-starea="'+i+'" value="'+esc(a)+'"'+(s.subjects.includes(a)?' checked':'')+'><span>'+esc(a)+'</span></label>').join('')+'</div><button type="button" class="plain small danger" data-stdel="'+i+'" aria-label="'+esc(s.name||'선생님')+' 삭제">삭제</button></div>';
  const render=()=>{$('stList').innerHTML=draft.length?draft.map(row).join(''):'<p class="empty">아직 선생님이 없어요. 위에서 이름을 넣고 추가하세요.</p>';$('stCount').textContent=draft.length+'명'};
- show('<div class="head"><h2>선생님 명단</h2>'+closer('취소')+'</div><p class="sub">선생님마다 맡는 과목 영역을 고르세요. 담당 선생님 목록에는 그 영역의 선생님만 나오고, 자율 선택 수업에는 모든 선생님이 나와요.</p>'+
+ show('<div class="head"><h2>선생님 명단</h2>'+closer('취소')+'</div><p class="sub">선생님마다 맡는 과목을 고르세요. 담당 선생님 목록에는 수업의 과목 영역과 과목이 맞는 선생님만 나오고, 자율 선택 수업에는 모든 선생님이 나와요.</p>'+
   '<div class="st-add"><input id="stNew" maxlength="100" autocomplete="off" placeholder="새 선생님 이름" aria-label="새 선생님 이름"><button type="button" id="stAdd">'+ico('add',16)+'추가</button></div>'+
   '<h3 class="st-h">선생님 <span id="stCount" class="sub"></span></h3><div id="stList" class="st-list"></div><p id="stErr" class="err" role="alert"></p>'+
   '<div class="actions"><div class="right"><button type="button" id="stSave" class="primary">저장</button></div></div>');
+ modal.classList.add('wide');
  editMsg='바꾼 선생님 명단을 저장하지 않고 닫을까요?';editDirty=false;
  const fail=(t,el)=>{$('stErr').textContent=t;el?.focus()};
  const addOne=()=>{const el=$('stNew'),v=norm(el.value);if(!v)return fail('추가할 선생님 이름을 입력하세요.',el);if(draft.some(s=>norm(s.name)===v))return fail('“'+v+'” 선생님이 이미 있어요.',el);
-  draft.push({name:v,orig:'',areas:[]});editDirty=true;el.value='';$('stErr').textContent='';render();$('stList').querySelector('[data-stname="'+(draft.length-1)+'"]')?.closest('.st-row').querySelector('input[type=checkbox]')?.focus()};
+  draft.push({name:v,orig:'',subjects:[]});editDirty=true;el.value='';$('stErr').textContent='';render();$('stList').querySelector('[data-stname="'+(draft.length-1)+'"]')?.closest('.st-row').querySelector('input[type=checkbox]')?.focus()};
  $('stAdd').onclick=addOne;$('stNew').onkeydown=e=>{if(!e.isComposing&&e.key==='Enter'){e.preventDefault();addOne()}};
  modal.oninput=e=>{const el=e.target;
   if(el.dataset.stname!=null){draft[+el.dataset.stname].name=el.value;editDirty=true}
-  else if(el.dataset.starea!=null){const s=draft[+el.dataset.starea];s.areas=el.checked?[...new Set([...s.areas,el.value])]:s.areas.filter(a=>a!==el.value);editDirty=true}
+  else if(el.dataset.starea!=null){const s=draft[+el.dataset.starea];s.subjects=el.checked?[...new Set([...s.subjects,el.value])]:s.subjects.filter(a=>a!==el.value);editDirty=true}
  };
  modal.onclick=e=>{const b=e.target.closest('[data-stdel]');if(!b)return;const i=+b.dataset.stdel;draft.splice(i,1);editDirty=true;render();
   const rows=$('stList').querySelectorAll('[data-stdel]');(rows[Math.min(i,rows.length-1)]||$('stNew')).focus()};
@@ -879,7 +885,7 @@ function staffEditor(){
   for(const [k,t] of Object.entries(c.teachers))if(renamed.has(t))c.teachers[k]=renamed.get(t);
   for(const [k,t] of Object.entries(c.review))if(renamed.has(t))c.review[k]=renamed.get(t);
   for(const k of loose)assignTeacher(k,'');
-  c.staff=draft.map(s=>({name:norm(s.name),areas:areas.filter(a=>s.areas.includes(a))}));
+  c.staff=draft.map(s=>({name:norm(s.name),subjects:SUBJECTS.filter(a=>s.subjects.includes(a))}));
   try{c=validate(c)}catch(e){return fail(e.message)}
   dirty=true;hide();draw();note('선생님 명단을 저장했어요. 설정 파일 저장으로 보관하세요.')
  };
@@ -888,7 +894,7 @@ function staffEditor(){
 function teacherPage(){
  syncStaff();const n=c.staff.length;
  root.innerHTML='<div class="page"><div id="pending" aria-live="polite"></div><div class="bar"><div id="filters" class="seg" role="group" aria-label="표시할 수업"></div><input type="search" id="q" class="find" aria-label="수업 검색" placeholder="과목·그룹·선생님 검색" value="'+esc(term)+'"></div>'+
- '<div class="bar">'+btn(ico('people',16)+'선생님 명단 <b>'+n+'</b>','staff',n?'':'primary')+'<p class="sub">'+(n?'고르면 바로 저장돼요 · 과목 영역에 맞는 선생님만 나와요 · ● 자율수업과 자율 선택은 모든 선생님':'먼저 선생님 명단을 만들어 주세요')+'</p><div id="bulkBar" class="bulk" aria-live="polite"></div></div><div id="list" class="group"></div></div>';
+ '<div class="bar">'+btn(ico('people',16)+'선생님 명단 <b>'+n+'</b>','staff',n?'':'primary')+'<p class="sub">'+(n?'고르면 바로 저장돼요 · 과목이 맞는 선생님만 나와요 · ● 자율수업과 자율 선택은 모든 선생님':'먼저 선생님 명단을 만들어 주세요')+'</p><div id="bulkBar" class="bulk" aria-live="polite"></div></div><div id="list" class="group"></div></div>';
  $('q').oninput=e=>{term=e.target.value;chosen.clear();groupTable()};
  const list=$('list');
  list.onchange=e=>{const el=e.target;
@@ -934,7 +940,7 @@ async function startDemo(){
  if((dirty||m||c.sig||c.books.length)&&!await ask('현재 명단과 설정을 지우고 가상 명단으로 연습할까요?','연습 시작'))return;
  c=config();isDemo=true;dirty=false;adopt(parseMaster(demoRows()));
  groups.forEach((g,i)=>{if(i<4)c.teachers[g.k]=['강민','유진','지현','정우'][i]});
- c.staff=[{name:'강민',areas:['독서']},{name:'유진',areas:['독서','문학']},{name:'지현',areas:['문학']},{name:'정우',areas:['독서']}];
+ c.staff=[{name:'강민',subjects:['국어']},{name:'유진',subjects:['국어','논술']},{name:'지현',subjects:['국어']},{name:'정우',subjects:['국어','수학']},{name:'하늘',subjects:['영어']}];
  const old=new Date();old.setDate(old.getDate()-40);
  c.books=[{id:'demo',name:'독서의 시작 1권',barcode:'',start:today(),keys:[groups[0].k,groups[3].k]},{id:'demo2',name:'문학 개념 노트',barcode:'',start:old.getFullYear()+'-'+String(old.getMonth()+1).padStart(2,'0')+'-'+String(old.getDate()).padStart(2,'0'),keys:[groups[2].k]}];draw(0)
 }
