@@ -200,6 +200,8 @@ td.who select.unset { color: var(--label-2); }
 label.field select { width: 100%; }
 td.end { width: 1%; text-align: right; }
 .groups { min-width: 720px; }
+table.books td:first-child { min-width: 9em; }
+td.aka { min-width: 8em; max-width: 18em; font-size: var(--fs-sm); color: var(--label-2); overflow-wrap: anywhere; }
 .issue { display: block; margin-top: 2px; font-size: var(--fs-sm); color: var(--label-2); }
 .line { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); margin-top: 2px; }
 td.empty { padding: var(--sp-10) var(--sp-4); text-align: center; color: var(--label-2); }
@@ -229,6 +231,8 @@ td.empty { padding: var(--sp-10) var(--sp-4); text-align: center; color: var(--l
 .bc-msg.ok { color: var(--ok-ink); }
 .bc-msg.bad { color: var(--bad-ink); }
 .bc-msg > span { flex: 1 1 12em; min-width: 0; }
+.bc-msg.hint { font-weight: 500; color: var(--label-2); }
+.bc-picks { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
 .lh { padding: var(--sp-4) var(--sp-5) 6px; font-size: var(--fs-xs); font-weight: 600; color: var(--label-2); }
 .lh-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding-top: var(--sp-3); }
 .lh-row h3 { font: inherit; }
@@ -503,6 +507,7 @@ dialog.scan[open] { display: flex; flex-direction: column; }
   .col { border-right: 0; border-bottom: 1px solid var(--line); }
   .detail { overflow: visible; padding: var(--sp-5); }
   .scroll { overflow-x: auto; }
+  table.books { min-width: 680px; }
   .page { padding: var(--sp-4); }
   .gr .k { flex-basis: 96px; }
   input.find { width: 100%; }
@@ -696,22 +701,27 @@ function endDate(start){
  return today(new Date(y,m,d>last?last:d-1))
 }
 const SUBJECTS=['국어','수학','영어','통합사회','통합과학','논술'];
+const bkKey=s=>String(s??'').normalize('NFC').toLowerCase().replace(/[\s-]/g,'');
 const config=()=>({v:1,review:{},sig:'',teachers:{},books:[],staff:[]});
 function validate(c){
  check(c&&c.v===1&&typeof c.sig==='string'&&c.teachers&&Object.getPrototypeOf(c.teachers)===Object.prototype&&Array.isArray(c.books),'설정 파일을 확인하세요.');
  const t=Object.entries(c.teachers);
  check(t.every(([k,v])=>k.startsWith('[')&&typeof v==='string'&&v.length<=100),'선생님 연결 설정을 확인하세요.');
- const unique=new Set(),codes=new Set();
+ const unique=new Set(),aka=new Map(),owner=new Map();
  for(const b of c.books){
-  check(b&&['name','id','barcode','start'].every(f=>typeof b[f]==='string')&&b.name.trim()&&b.id&&/^\d{4}-\d\d-\d\d$/.test(b.start)&&today(new Date(b.start+'T00:00:00'))===b.start&&Array.isArray(b.keys)&&b.keys.every(k=>typeof k==='string'&&k.startsWith('[')),'교재 설정을 확인하세요.');
-  check(!unique.has(b.id)&&(!b.barcode||!codes.has(b.barcode)),'교재번호 또는 바코드가 중복됩니다.');unique.add(b.id);codes.add(b.barcode)
+  check(b&&['name','id','start'].every(f=>typeof b[f]==='string')&&(b.barcode==null||typeof b.barcode==='string')&&(b.aliases==null||Array.isArray(b.aliases)&&b.aliases.length<=20&&b.aliases.every(a=>typeof a==='string'&&a.length<=50))&&b.name.trim()&&b.id&&/^\d{4}-\d\d-\d\d$/.test(b.start)&&today(new Date(b.start+'T00:00:00'))===b.start&&Array.isArray(b.keys)&&b.keys.every(k=>typeof k==='string'&&k.startsWith('[')),'교재 설정을 확인하세요.');
+  check(!unique.has(b.id),'교재번호가 중복됩니다.');unique.add(b.id);
+  const list=new Map();for(const a of [...(b.aliases||[]),b.barcode||''].map(s=>s.trim()).filter(Boolean)){const k=bkKey(a);if(k&&k!==bkKey(b.name)&&!list.has(k))list.set(k,a)}
+  aka.set(b.id,[...list.values()])
  }
+ for(const b of c.books){const k=bkKey(b.name);owner.set(k,(owner.get(k)||new Set()).add(b.id))}
+ for(const b of c.books)for(const a of aka.get(b.id)){const k=bkKey(a),o=owner.get(k);check(!o||o.size===1&&o.has(b.id),'별명 “'+a+'” · 다른 교재의 이름이나 별명과 겹칩니다.');owner.set(k,new Set([b.id]))}
  const pending=Object.entries(c.review||{});
  check(pending.every(([k,v])=>k.startsWith('[')&&typeof v==='string'&&v.length<=100),'담당 변경 기록을 확인하세요.');
  const staff=c.staff??[],names=new Set(),subs=s=>s.subjects??s.areas??[];
  check(Array.isArray(staff)&&staff.every(s=>s&&typeof s.name==='string'&&s.name.trim()&&s.name.length<=100&&Array.isArray(subs(s))),'선생님 명단을 확인하세요.');
  for(const s of staff){check(!names.has(s.name.trim()),'선생님 명단에 같은 이름이 있습니다.');names.add(s.name.trim())}
- return {v:1,review:Object.fromEntries(pending.filter(([k])=>c.books.some(b=>b.keys.includes(k)))),sig:c.sig,teachers:Object.fromEntries(t),books:c.books.map(({name,id,barcode,start,keys})=>({name,id,barcode,start,keys})),staff:staff.map(s=>({name:s.name.trim(),subjects:SUBJECTS.filter(x=>subs(s).includes(x))}))}
+ return {v:1,review:Object.fromEntries(pending.filter(([k])=>c.books.some(b=>b.keys.includes(k)))),sig:c.sig,teachers:Object.fromEntries(t),books:c.books.map(({name,id,start,keys})=>({name,id,barcode:'',start,keys,aliases:aka.get(id)})),staff:staff.map(s=>({name:s.name.trim(),subjects:SUBJECTS.filter(x=>subs(s).includes(x))}))}
 }
 function eligibility(m,c,p,b,day,count=0,lost=false){
  const prior=p.keys.filter(k=>b.keys.includes(k)&&!m.groups.get(k).hold&&c.teachers[k]&&!(k in (c.review||{})));
@@ -994,7 +1004,7 @@ async function startDemo(){
  groups.forEach((g,i)=>{if(i<4)c.teachers[g.k]=['강민','유진','지현','정우'][i]});
  c.staff=[{name:'강민',subjects:['국어']},{name:'유진',subjects:['국어','논술']},{name:'지현',subjects:['국어']},{name:'정우',subjects:['국어','수학']},{name:'하늘',subjects:['영어']}];
  const old=new Date();old.setDate(old.getDate()-40);
- c.books=[{id:'demo',name:'독서의 시작 1권',barcode:'9791100000014',start:today(),keys:[groups[0].k,groups[3].k]},{id:'demo2',name:'문학 개념 노트',barcode:'9791100000021',start:old.getFullYear()+'-'+String(old.getMonth()+1).padStart(2,'0')+'-'+String(old.getDate()).padStart(2,'0'),keys:[groups[2].k]}];draw(0)
+ c.books=[{id:'demo',name:'독서의 시작 1권',aliases:['독서1','9791100000014'],start:today(),keys:[groups[0].k,groups[3].k]},{id:'demo2',name:'문학 개념 노트',aliases:['문학노트','9791100000021'],start:old.getFullYear()+'-'+String(old.getMonth()+1).padStart(2,'0')+'-'+String(old.getDate()).padStart(2,'0'),keys:[groups[2].k]}];draw(0)
 }
 function review(i){
  const g=groups[i];if(!g||!(g.k in c.review))return;
@@ -1022,23 +1032,23 @@ function bulk(){
 }
 
 function booksPage(){
- root.innerHTML='<div class="page"><div id="pending" aria-live="polite"></div><div class="bar"><input type="search" id="bookQ" class="find" aria-label="교재 검색" placeholder="교재명·바코드·선생님 검색" value="'+esc(bookTerm)+'"><p class="sub">'+c.books.length+'종 · 신청 기간은 등록일부터 한 달</p><div class="act">'+btn(ico('load',16)+'엑셀로 불러오기','catalog')+btn(ico('add',16)+'교재 추가','add','primary')+'</div></div><div id="bookTable" class="group"></div></div>';
+ root.innerHTML='<div class="page"><div id="pending" aria-live="polite"></div><div class="bar"><input type="search" id="bookQ" class="find" aria-label="교재 검색" placeholder="교재명·별명·선생님 검색" value="'+esc(bookTerm)+'"><p class="sub">'+c.books.length+'종 · 신청 기간은 등록일부터 한 달</p><div class="act">'+btn(ico('load',16)+'엑셀로 불러오기','catalog')+btn(ico('add',16)+'교재 추가','add','primary')+'</div></div><div id="bookTable" class="group"></div></div>';
  pendingStrip();
  const render=()=>{
   const rows=c.books.map((b,i)=>{
    const live=b.keys.filter(k=>c.teachers[k]&&m?.groups.has(k)&&!m.groups.get(k).hold&&!(k in c.review));
    const ts=[...new Set(live.map(k=>c.teachers[k]))].join(', ');
-   if(![b.name,b.barcode,ts].join(' ').toLowerCase().includes(bookTerm.toLowerCase().trim()))return '';
-   return '<tr><td><strong>'+esc(b.name)+'</strong></td><td>'+(b.barcode?esc(b.barcode):'<span class="sub">없음</span>')+'</td><td>'+(ts?esc(ts):'<span class="sub">미연결</span>')+'</td><td class="num">'+live.length+' / '+b.keys.length+'개'+(b.keys.some(k=>k in c.review)?' '+chip('재확인','warn'):'')+'</td><td class="num">'+esc(b.start)+' ~ '+endDate(b.start)+'</td><td class="end">'+btn('수정','edit'+i,'small')+'</td></tr>'
+   if(![b.name,...(b.aliases||[]),ts].join(' ').toLowerCase().includes(bookTerm.toLowerCase().trim()))return '';
+   return '<tr><td><strong>'+esc(b.name)+'</strong></td><td class="aka">'+((b.aliases||[]).length?esc(b.aliases.join(', ')):'<span class="sub">없음</span>')+'</td><td>'+(ts?esc(ts):'<span class="sub">미연결</span>')+'</td><td class="num">'+live.length+' / '+b.keys.length+'개'+(b.keys.some(k=>k in c.review)?' '+chip('재확인','warn'):'')+'</td><td class="num">'+esc(b.start)+' ~ '+endDate(b.start)+'</td><td class="end">'+btn('수정','edit'+i,'small')+'</td></tr>'
   }).join('');
-  $('bookTable').innerHTML=table(['교재명','바코드','선생님','연결 수업','신청 기간','<span class="vh">관리</span>'],rows,c.books.length?'검색 결과가 없습니다.':'교재를 추가하거나 엑셀로 불러오세요.')
+  $('bookTable').innerHTML=table(['교재명','별명','선생님','연결 수업','신청 기간','<span class="vh">관리</span>'],rows,c.books.length?'검색 결과가 없습니다.':'교재를 추가하거나 엑셀로 불러오세요.','books')
  };
  render();$('bookQ').oninput=e=>{bookTerm=e.target.value;render()}
 }
 function editBook(i){
- const b=c.books[i]||{name:'',barcode:'',start:today(),keys:[],id:crypto.randomUUID()};
+ const b=c.books[i]||{name:'',aliases:[],start:today(),keys:[],id:crypto.randomUUID()};
  const available=groups.filter(g=>!g.hold&&c.teachers[g.k]&&!(g.k in c.review)),unknown=b.keys.filter(k=>!available.some(g=>g.k===k));
- show('<div class="head"><h2>교재 '+(c.books[i]?'수정':'추가')+'</h2>'+closer()+'</div><div class="dfields"><label>교재명<input required id="bn" maxlength="150" value="'+esc(b.name)+'"></label><label>바코드 (선택)<input id="bc" maxlength="100" value="'+esc(b.barcode)+'"></label><label>등록일<input required type="date" id="bs" value="'+esc(b.start)+'"></label><label>신청 종료일 (자동)<input id="be" readonly value="'+endDate(b.start)+'"></label></div><hr><h3>적용할 수업</h3><div class="dtools"><label class="grow"><span class="vh">수업 검색</span><input type="search" id="courseSearch" placeholder="과목·그룹·선생님 검색"></label><label class="inline"><input type="checkbox" id="onlyChecked">선택한 것만</label><span id="pickCount" class="count" role="status"></span></div><p id="nothing" class="sub" hidden>조건에 맞는 수업이 없습니다.</p><div class="list">'+(available.map((g,j)=>'<label><input type="checkbox" data-course="'+j+'" '+(b.keys.includes(g.k)?'checked':'')+'>'+esc(groupLabel(g))+'</label>').join('')||'<p class="empty">선생님 연결을 먼저 완료하세요.</p>')+'</div>'+(unknown.length?'<p class="sub">명단에 없거나 확인 전인 수업 '+unknown.length+'건은 그대로 둡니다.</p>':'')+'<p id="bookErr" class="err" role="alert"></p><div class="actions">'+(c.books[i]?btn('삭제','remove','plain danger'):'')+'<div class="right"><button type="button" class="primary" id="commit">적용</button></div></div>');
+ show('<div class="head"><h2>교재 '+(c.books[i]?'수정':'추가')+'</h2>'+closer()+'</div><div class="dfields"><label>교재명<input required id="bn" maxlength="150" value="'+esc(b.name)+'"></label><label>별명 (선택, 쉼표로 여러 개)<input id="ba" maxlength="300" autocomplete="off" placeholder="예: 독서1, 독서 1권" value="'+esc([...(b.aliases||[]),...(b.barcode?[b.barcode]:[])].join(', '))+'"></label><label>등록일<input required type="date" id="bs" value="'+esc(b.start)+'"></label><label>신청 종료일 (자동)<input id="be" readonly value="'+endDate(b.start)+'"></label></div><hr><h3>적용할 수업</h3><div class="dtools"><label class="grow"><span class="vh">수업 검색</span><input type="search" id="courseSearch" placeholder="과목·그룹·선생님 검색"></label><label class="inline"><input type="checkbox" id="onlyChecked">선택한 것만</label><span id="pickCount" class="count" role="status"></span></div><p id="nothing" class="sub" hidden>조건에 맞는 수업이 없습니다.</p><div class="list">'+(available.map((g,j)=>'<label><input type="checkbox" data-course="'+j+'" '+(b.keys.includes(g.k)?'checked':'')+'>'+esc(groupLabel(g))+'</label>').join('')||'<p class="empty">선생님 연결을 먼저 완료하세요.</p>')+'</div>'+(unknown.length?'<p class="sub">명단에 없거나 확인 전인 수업 '+unknown.length+'건은 그대로 둡니다.</p>':'')+'<p id="bookErr" class="err" role="alert"></p><div class="actions">'+(c.books[i]?btn('삭제','remove','plain danger'):'')+'<div class="right"><button type="button" class="primary" id="commit">적용</button></div></div>');
  const pick=()=>{
   let hits=0,n=0;const text=norm($('courseSearch').value).toLowerCase();
   for(const input of modal.querySelectorAll('[data-course]')){
@@ -1052,11 +1062,16 @@ function editBook(i){
  if(c.books[i])modal.querySelector('[data-do="remove"]').onclick=async()=>{if(await ask('이 교재와 수업 연결을 삭제할까요?','삭제')){c.books.splice(i,1);c=validate(c);dirty=true;hide();draw()}};
  $('bs').onchange=()=>{$('be').value=$('bs').value?endDate($('bs').value):''};
  $('commit').onclick=()=>{try{
-  const name=norm($('bn').value),barcode=norm($('bc').value),start=$('bs').value;
+  const name=norm($('bn').value),start=$('bs').value;
   check(name&&start,'교재명과 등록일을 입력하세요.');
   check(!c.books.some((v,j)=>i!==j&&v.name===name),'같은 교재명이 있습니다. 기존 항목을 수정하거나 판본을 구분하세요.');
+  /* 별명: 쉼표로 나누고, 교재명과 같거나 겹치는 것은 한 번만 */
+  const aka=new Map();for(const a of $('ba').value.split(/[,，、]/).map(norm).filter(Boolean)){const k=bkKey(a);if(k&&k!==bkKey(name)&&!aka.has(k))aka.set(k,a)}
+  const aliases=[...aka.values()];
+  check(aliases.length<=20&&aliases.every(a=>a.length<=50),'별명은 20개까지, 하나에 50자까지 넣을 수 있어요.');
+  for(const t of [name,...aliases]){const o=c.books.find((v,j)=>j!==i&&(t!==name&&bkKey(v.name)===bkKey(t)||(v.aliases||[]).some(a=>bkKey(a)===bkKey(t))));check(!o,'“'+t+'” · 다른 교재(“'+(o&&o.name)+'”)의 '+(o&&bkKey(o.name)===bkKey(t)?'이름':'별명')+'과 겹쳐요.')}
   const keys=[...unknown,...Array.from(modal.querySelectorAll('[data-course]:checked'),el=>available[+el.dataset.course].k)];
-  const next=[...c.books];next[i]={name,barcode,start,keys,id:b.id};c=validate({...c,books:next});dirty=true;hide();draw()
+  const next=[...c.books];next[i]={name,barcode:'',aliases,start,keys,id:b.id};c=validate({...c,books:next});dirty=true;hide();draw()
  }catch(e){$('bookErr').textContent=e.message}};
  $('bn').focus()
 }
@@ -1064,8 +1079,9 @@ function editBook(i){
 /* 신청 내역: 학생 신청 목록, 학번을 넣으면 list column (student, conditions, books) + detail (basis and next step) */
 function checkPage(){
  lookup=lookup||{number:'',when:today(),why:'',sel:''};
- root.innerHTML='<div class="split"><section class="col" aria-label="학생과 교재"><div id="backBar"></div><div id="reqBar"></div><div id="whoHead"></div><div class="conds facts" id="facts"></div><div class="bc"><div class="bc-in"><label class="vh" for="bookCode">교재 바코드</label><input id="bookCode" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="교재 바코드 입력"><button type="button" data-do="bookScan">'+ico('scan',16)+'스캔</button></div><div class="bc-msg" id="bcMsg" role="status"></div></div><div id="bookList"></div></section><section class="detail" id="result" aria-label="판정 근거"></section><p id="say" class="vh" aria-live="polite"></p></div>';
- $('bookCode').onkeydown=e=>{if(e.key!=='Enter'||e.isComposing)return;e.preventDefault();const v=e.target.value;e.target.value='';bookCode(v)};
+ root.innerHTML='<div class="split"><section class="col" aria-label="학생과 교재"><div id="backBar"></div><div id="reqBar"></div><div id="whoHead"></div><div class="conds facts" id="facts"></div><div class="bc"><div class="bc-in"><label class="vh" for="bookCode">교재 이름이나 별명 (Enter로 지급)</label><input id="bookCode" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="교재 이름이나 별명" aria-describedby="bcMsg"><button type="button" data-do="bookScan">'+ico('scan',16)+'스캔</button></div><div class="bc-msg" id="bcMsg" role="status"></div></div><div id="bookList"></div></section><section class="detail" id="result" aria-label="판정 근거"></section><p id="say" class="vh" aria-live="polite"></p></div>';
+ $('bookCode').onkeydown=e=>{if(e.key!=='Enter'||e.isComposing)return;e.preventDefault();const el=e.target,out=bookCode(el.value);if(!out||out[2])return;if(out[0]==='ok'||out[0]==='info')el.value='';else el.select()};
+ $('bookCode').oninput=e=>bcHint(e.target.value);
  $('bookList').onkeydown=e=>{
   if(!['ArrowDown','ArrowUp'].includes(e.key))return;
   const all=[...$('bookList').querySelectorAll('.bk')],i=all.indexOf(document.activeElement);if(i<0)return;
@@ -1083,7 +1099,7 @@ function run(){
  const no=norm(lookup?.number);results=[];reqBar();
  const blank=(icon,title,text,acts='')=>'<div class="empty-state">'+ico(icon,40)+'<h2>'+title+'</h2>'+(text?'<p>'+text+'</p>':'')+(acts?'<div class="center">'+acts+'</div>':'')+'</div>';
  const conds=v=>root.querySelectorAll('.conds,.bc').forEach(e=>e.hidden=!v);
- if(no!==bcNo){bcNo=no;bcUndo=null;bcSay('')}
+ if(no!==bcNo){bcNo=no;bcUndo=null;bcLast=null;bcSay('')}
  $('backBar').innerHTML=no?'<div class="back-row">'+btn(ico('back',16)+'신청 내역','reqList','plain small')+'</div>':'';
  if(!no){head.innerHTML='';list.innerHTML=reqList();rqState();conds(false);out.innerHTML=requests.length?blank('check','신청을 고르세요','왼쪽 학생 신청을 누르거나, 툴바 검색칸에 학번을 입력하세요.'):blank('scan','학번을 입력하세요','툴바의 검색칸에 학번을 입력하거나 학생증을 스캔하세요.');say('');return}
  const p=m.people.get(no);conds(!!p);
@@ -1114,31 +1130,53 @@ function give(j){
   note('지급을 기록했습니다. 이 기기 메모리에만 남고 재고는 바뀌지 않습니다.')
  })
 }
-/* 교재 바코드: 입력칸이나 카메라로 읽은 바코드를 이 학생의 교재와 맞춰 바로 지급으로 기록한다. 방금 기록한 것은 되돌릴 수 있다. */
-const bcNorm=s=>String(s??'').replace(/[\s-]/g,'').toUpperCase();
-const bcSame=(a,b)=>a===b||a==='0'+b||b==='0'+a;/* UPC-A를 EAN-13으로 읽으면 앞에 0이 붙는다 */
-let bcNo='',bcUndo=null,SC=null;
-function bookCode(raw){
- const v=bcNorm(raw),no=norm(lookup?.number),p=m?.people.get(no);if(!v||!p)return null;
- const b=c.books.find(x=>x.barcode&&bcSame(bcNorm(x.barcode),v)),r=b&&results.find(x=>x.b.id===b.id);let out;
- if(!b)out=['bad','등록되지 않은 바코드예요 ('+v+'). 교재 화면에서 교재에 바코드를 넣어 주세요.'];
- else if(!r)out=['bad','“'+b.name+'” · 이 학생의 수업 교재가 아니에요.'];
- else if(r.now)out=['info','“'+b.name+'” · 오늘 이미 지급했어요.'];
- else if(!r.yes)out=['bad','“'+b.name+'” · 지급할 수 없어요 ('+r.msg+')'];
- else{
-  const q=requests.find(x=>x.id===reqId&&x.no===no&&x.items.some(i=>i.bookId===b.id));
-  bcUndo={id:crypto.randomUUID(),no,bookId:b.id,day:lookup.when,at:Date.now(),reqId:q?q.id:null};issues.push(bcUndo);shPut(shIssue(bcUndo));lookup.sel=b.id;run();
-  out=['ok','“'+b.name+'” 지급을 기록했어요.'+(r.msg==='재지급 가능'?' 무료 재지급 1회를 썼어요.':'')]
- }
- bcSay(out[0],out[1],out[0]==='ok');if(SC)scDraw(out);return out
+/* 교재 이름·별명: 입력칸에 넣은 값이나 카메라로 읽은 바코드를 이 학생의 교재와 맞춰 바로 지급으로 기록한다. 방금 기록한 것은 되돌릴 수 있다. */
+/* 이름·별명으로 이 학생의 교재를 찾는다. 띄어쓰기·대소문자·붙임표는 무시하고, 똑같은 것을 먼저 본다.
+   입력칸은 일부만 맞아도 찾고(이 학생의 교재 중 하나면 그것), 카메라로 읽은 값은 똑같을 때만 맞춘다. */
+const bkTerms=b=>[b.name,...(b.aliases||[])];
+const bkSame=(t,q)=>{const k=bkKey(t);return k===q||k==='0'+q||q==='0'+k};/* UPC-A를 EAN-13으로 읽으면 앞에 0이 붙는다 */
+function bkFind(raw,exact=false){
+ const q=bkKey(raw),mine=results.map(r=>r.b);if(!q)return {hits:[],other:[]};
+ let hits=mine.filter(b=>bkTerms(b).some(t=>bkSame(t,q)));if(hits.length)return {hits,other:[]};
+ let other=c.books.filter(b=>bkTerms(b).some(t=>bkSame(t,q)));if(other.length||exact)return {hits:[],other};
+ hits=mine.filter(b=>bkTerms(b).some(t=>bkKey(t).includes(q)));if(hits.length)return {hits,other:[]};
+ return {hits:[],other:c.books.filter(b=>bkTerms(b).some(t=>bkKey(t).includes(q)))}
 }
-function bcSay(kind,text,undo=false){
+let bcNo='',bcUndo=null,bcLast=null,SC=null;
+function bookCode(raw,via='type'){
+ const v=String(raw??'').trim(),p=m?.people.get(norm(lookup?.number));if(!bkKey(v)||!p)return null;
+ const f=bkFind(v,via==='scan');let out;
+ if(f.hits.length>1)out=['info','맞는 교재가 '+f.hits.length+'권이에요. 아래에서 고르거나 더 자세히 입력하세요.',f.hits];
+ else if(f.hits.length)out=bcGive(f.hits[0]);
+ else if(f.other.length)out=['bad','“'+f.other[0].name+'” · 이 학생의 수업 교재가 아니에요.'];
+ else out=['bad',via==='scan'?'이 바코드('+v+')를 별명으로 가진 교재가 없어요. 교재 화면에서 별명에 넣어 주세요.':'“'+v+'”에 맞는 교재가 없어요. 교재 이름이나 별명을 확인하세요.'];
+ return bcDone(out)
+}
+function bcGive(b){
+ const no=norm(lookup?.number),r=results.find(x=>x.b.id===b.id);
+ if(!r)return ['bad','“'+b.name+'” · 이 학생의 수업 교재가 아니에요.'];
+ if(r.now)return ['info','“'+b.name+'” · 오늘 이미 지급했어요.'];
+ if(!r.yes)return ['bad','“'+b.name+'” · 지급할 수 없어요 ('+r.msg+')'];
+ const q=requests.find(x=>x.id===reqId&&x.no===no&&x.items.some(i=>i.bookId===b.id));
+ bcUndo={id:crypto.randomUUID(),no,bookId:b.id,day:lookup.when,at:Date.now(),reqId:q?q.id:null};issues.push(bcUndo);shPut(shIssue(bcUndo));lookup.sel=b.id;run();
+ return ['ok','“'+b.name+'” 지급 완료로 기록했어요.'+(r.msg==='재지급 가능'?' 무료 재지급 1회를 썼어요.':'')]
+}
+function bcDone(out){bcLast=out;bcSay(out[0],out[1],out[0]==='ok',out[2]);if(SC)scDraw(out);return out}
+/* 입력하는 동안 Enter를 누르면 무엇이 되는지 미리 보여 준다 */
+function bcHint(v){
+ if(!bkKey(v)){if(bcLast)bcSay(bcLast[0],bcLast[1],bcLast[0]==='ok'&&!!bcUndo,bcLast[2]);else bcSay('');return}
+ const f=bkFind(v);
+ if(f.hits.length===1){const b=f.hits[0],r=results.find(x=>x.b.id===b.id);bcSay('hint','Enter: “'+b.name+'” '+(r.now?'· 오늘 이미 지급함':r.yes?'지급':'· 지급할 수 없음 ('+r.msg+')'))}
+ else if(f.hits.length)bcSay('hint','맞는 교재 '+f.hits.length+'권 · 더 입력하거나 고르세요',false,f.hits);
+ else bcSay('hint',f.other.length?'“'+f.other[0].name+'” · 이 학생의 수업 교재가 아니에요':'맞는 교재가 없어요')
+}
+function bcSay(kind,text,undo=false,picks=null){
  const el=$('bcMsg');if(!el)return;el.className='bc-msg '+(kind||'');
- el.innerHTML=text?ico(kind==='ok'?'tick':kind==='bad'?'warn':'info',15)+'<span>'+esc(text)+'</span>'+(undo?btn('되돌리기','bcUndo','plain small'):''):''
+ el.innerHTML=text?ico(kind==='ok'?'tick':kind==='bad'?'warn':kind==='hint'?'search':'info',15)+'<span>'+esc(text)+'</span>'+(undo?btn('되돌리기','bcUndo','plain small'):'')+(picks?'<div class="bc-picks">'+picks.map(b=>btn(esc(b.name),'bcPick:'+esc(b.id),'small')).join('')+'</div>':''):''
 }
 function bcRevert(rec){
  const i=issues.findIndex(x=>x===rec||rec.id&&x.id===rec.id);if(i<0)return;issues.splice(i,1);if(bcUndo&&(bcUndo===rec||bcUndo.id===rec.id))bcUndo=null;shPut(shIssue(rec,'취소'));
- const b=c.books.find(x=>x.id===rec.bookId),t='“'+(b?b.name:'교재')+'” 지급 기록을 되돌렸어요.';lookup.sel=rec.bookId;run();bcSay('info',t);if(SC)scDraw(['info',t])
+ const b=c.books.find(x=>x.id===rec.bookId),t='“'+(b?b.name:'교재')+'” 지급 기록을 되돌렸어요.';lookup.sel=rec.bookId;run();bcLast=['info',t];bcSay('info',t);if(SC)scDraw(['info',t])
 }
 /* 교재 스캔 창: 왼쪽(세로 화면은 위) 카메라, 오른쪽(세로 화면은 아래) 지급할 교재 목록 */
 function scOpen(){
@@ -1162,19 +1200,19 @@ function scDraw(out){
  el.innerHTML=list.length?list.map(r=>{
   const off=!r.yes&&!r.now,mine=r.now&&r.now.at>=SC.since,line=off&&!sep?(sep=true,'<li class="sc-sep">지급할 수 없는 교재</li>'):'';
   const state=r.now?cap('지급 완료 '+hm(new Date(r.now.at)),'ok','tick'):r.yes?cap(r.msg==='재지급 가능'?'재지급 대기':'지급 대기','re'):capFor(r);
-  return line+'<li class="sc-item'+(off?' off':r.now?' done':'')+'"><div><b>'+esc(r.b.name)+(asked.has(r.b.id)?chip('신청'):'')+'</b><small>'+(r.b.barcode?esc(r.b.barcode):'<span class="warn">바코드 미등록</span>')+'</small></div>'+'<span class="sc-st">'+state+(mine?'<button type="button" class="plain small" data-sc="undo:'+esc(r.b.id)+'">되돌리기</button>':'')+'</span></li>'
+  return line+'<li class="sc-item'+(off?' off':r.now?' done':'')+'"><div><b>'+esc(r.b.name)+(asked.has(r.b.id)?chip('신청'):'')+'</b><small>'+((r.b.aliases||[]).length?'별명 '+esc(r.b.aliases.join(' · ')):'별명 없음')+'</small></div>'+'<span class="sc-st">'+state+(mine?'<button type="button" class="plain small" data-sc="undo:'+esc(r.b.id)+'">되돌리기</button>':'')+'</span></li>'
  }).join(''):'<li class="sc-empty">이 학생의 수업에 연결된 교재가 없어요.</li>';
  if(!total&&list.length&&!out)out=['info','지금 지급할 수 있는 교재가 없어요.'];
  if(out){const s=$('scSay');s.className='sc-say '+out[0];s.innerHTML=ico(out[0]==='ok'?'tick':out[0]==='bad'?'warn':'info',18)+'<span>'+esc(out[1])+'</span>'}
 }
 function scSeen(raw){
- const v=bcNorm(raw),t=Date.now();if(!v||!SC)return;
+ const v=String(raw??'').trim(),t=Date.now();if(!bkKey(v)||!SC)return;
  /* 방금 처리한 교재가 아직 화면에 있으면 다시 처리하지 않는다 */
  if(v===SC.last&&t-SC.lastAt<2500){SC.lastAt=t;return}
  for(const [k,at] of kHits)if(t-at>3000)kHits.delete(k);
  if(!kHits.has(v)){kHits.set(v,t);kHint('그대로 잠깐만 있어 주세요',1500);return}
  kHits.clear();SC.last=v;SC.lastAt=t;
- const out=bookCode(v);if(out)kHint(out[0]==='ok'?'다음 교재를 보여 주세요':'바코드를 확인해 주세요',3000)
+ const out=bookCode(v,'scan');if(out)kHint(out[0]==='ok'?'다음 교재를 보여 주세요':'바코드를 확인해 주세요',3000)
 }
 function detail(r,p){
  const b=r.b,end=endDate(b.start),keys=p.keys.filter(k=>b.keys.includes(k)),recs=recsOf(p.no,b.id),times=Math.min(recs.length,2);
@@ -1700,7 +1738,7 @@ function catalog(rows){
  let pending=[];
  function update(){const all=new Set(c.books.map(b=>b.name));pending=[...new Set(rows.slice(index+1).map(r=>norm(r[+$('cc').value])).filter(n=>n&&!all.has(n)))];$('prev').textContent='새 교재 '+pending.length+'종'+(pending.length?' · '+pending.slice(0,3).join(' / '):'');$('apply').disabled=!pending.length}
  $('hr').onchange=()=>{index=+$('hr').value;$('cc').innerHTML=cellOptions(index);update()};$('cc').onchange=update;update();
- $('apply').onclick=()=>{c.books.push(...pending.map(name=>({name,id:crypto.randomUUID(),barcode:'',start:today(),keys:[]})));dirty=true;hide();draw(2)}
+ $('apply').onclick=()=>{c.books.push(...pending.map(name=>({name,id:crypto.randomUUID(),barcode:'',aliases:[],start:today(),keys:[]})));dirty=true;hide();draw(2)}
 }
 function password(){
  return new Promise(resolve=>{
@@ -1746,6 +1784,7 @@ function dispatch(a,el){
  if(a.startsWith('edit'))return editBook(+a.slice(4));
  if(a.startsWith('req:'))return openReq(a.slice(4));
  if(a.startsWith('give'))return give(+a.slice(4));
+ if(a.startsWith('bcPick:')){const b=c.books.find(x=>x.id===a.slice(7));if(!b)return;const out=bcDone(bcGive(b)),i=$('bookCode');if(i&&out[0]!=='bad')i.value='';i?.focus();return}
  if(a.startsWith('sel'))return pick(+a.slice(3),!el?.closest('#bookList'));
  if(['pending','missing','held','resetFilter','fixGroups'].includes(a)){filter={pending:'5',missing:'1',held:'4'}[a]||'';term='';chosen.clear();return go(1)}
  switch(a){
