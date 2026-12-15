@@ -311,7 +311,25 @@ dialog h3 { margin-bottom: 2px; font-size: var(--fs-md); }
 .delta { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
 .actions { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-5); }
 .actions .right { display: flex; gap: var(--sp-2); margin-left: auto; }
-.st-add { display: flex; gap: var(--sp-2); margin-top: var(--sp-4); }
+/* 세그먼트 컨트롤: 칸 위를 흰 선택 표시가 미끄러진다 */
+.sseg { position: relative; isolation: isolate; display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--fill); overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.sseg::-webkit-scrollbar { display: none; }
+.sseg[data-edge=r] { mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+.sseg[data-edge=l] { mask-image: linear-gradient(90deg, transparent, #000 28px); }
+.sseg[data-edge=lr] { mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+.sseg-thumb { position: absolute; z-index: -1; top: 2px; bottom: 2px; left: 0; width: 0; border-radius: 7px; background: var(--bg); box-shadow: 0 1px 3px rgba(0, 0, 0, .14), 0 0 0 .5px rgba(0, 0, 0, .06); pointer-events: none; }
+.sseg.ready .sseg-thumb { transition: transform .34s var(--ease), width .34s var(--ease); }
+.sseg [role=tab] { flex: 1 0 auto; display: inline-grid; place-items: center; height: 30px; padding: 0 14px; border-radius: 7px; background: transparent; box-shadow: none; font-size: var(--fs-sm); color: var(--label); transition: background-color .15s, color .15s; }
+.sseg [role=tab] > span, .sseg [role=tab]::after { grid-area: 1 / 1; }
+.sseg [role=tab]::after { content: attr(data-label); font-weight: 600; visibility: hidden; } /* 굵게 바뀌어도 칸 너비가 그대로 */
+.sseg [role=tab] b { margin-left: 2px; font-weight: 600; color: var(--label-2); }
+.sseg [role=tab][aria-selected=true] { font-weight: 600; }
+.sseg [role=tab][aria-selected=true] b { color: var(--blue-ink); }
+.sseg [role=tab]:not([aria-selected=true]):hover { background: rgba(255, 255, 255, .5); }
+.sseg [role=tab]:not([aria-selected=true]):active { background: rgba(255, 255, 255, .8); }
+.sseg [role=tab]:focus-visible { outline-offset: -2px; }
+.st-tabs { margin-top: var(--sp-4); }
+.st-add { display: flex; gap: var(--sp-2); margin-top: var(--sp-3); }
 .st-add input { flex: 1; }
 .st-h { margin-top: var(--sp-5); }
 .st-list { max-height: 44dvh; overflow: auto; margin-top: var(--sp-2); border-radius: var(--r); box-shadow: 0 0 0 1px var(--sep); }
@@ -484,7 +502,7 @@ dialog.scan[open] { display: flex; flex-direction: column; }
   .sc-wrap { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: var(--sp-4); }
   .sc-side { max-height: 42dvh; }
 }
-@media (prefers-reduced-motion: reduce) { #toast, .more summary::before, button, .k-cam video { transition: none; } .k-row.fresh .n, .k-row.fresh .v, .k-row.fresh .k-picks, .k-row.fresh .k-stamp { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sseg.ready .sseg-thumb { transition: none; } #toast, .more summary::before, button, .k-cam video { transition: none; } .k-row.fresh .n, .k-row.fresh .v, .k-row.fresh .k-picks, .k-row.fresh .k-stamp { animation: none; } }
 @media (max-width: 75rem) {
   .app { grid-template-columns: 212px minmax(0, 1fr); }
   .split { grid-template-columns: 340px minmax(0, 1fr); }
@@ -915,26 +933,58 @@ function teacherSelect(g,i,label){
  if(!cur&&!names.length)return '<select'+attr+' disabled>'+opt('','이 과목 선생님 없음')+'</select>';
  return '<select'+attr+(cur?'':' class="unset"')+'>'+opt('',cur?'미지정':'선생님 선택',!cur)+(cur&&!names.includes(cur)?opt(cur,cur+' (과목 밖)',true):'')+names.map(n=>opt(n,n,n===cur)).join('')+'</select>'
 }
+/* 세그먼트 컨트롤: 흰 선택 표시(thumb)가 고른 칸으로 미끄러진다. 처음 그릴 때와 크기가 바뀔 때는 바로 맞춘다. */
+function segThumb(el,animate=true){
+ const t=el?.querySelector('.sseg-thumb'),b=el?.querySelector('[aria-selected=true]');if(!t||!b)return;
+ if(!animate)el.classList.remove('ready');
+ t.style.width=b.offsetWidth+'px';t.style.transform='translateX('+b.offsetLeft+'px)';
+ if(!animate){void t.offsetWidth;el.classList.add('ready')}
+ segEdge(el)
+}
+/* 칸이 넘쳐 옆으로 밀어야 하면 가려진 쪽 끝을 흐리게 한다 */
+function segEdge(el){const l=el.scrollLeft>1,r=el.scrollLeft+el.clientWidth<el.scrollWidth-1;el.dataset.edge=(l?'l':'')+(r?'r':'')}
+function segKeys(el){
+ el.onkeydown=e=>{const tabs=[...el.querySelectorAll('[role=tab]')],i=tabs.indexOf(document.activeElement);if(i<0)return;
+  let j={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:tabs.length-1}[e.key];if(j==null)return;e.preventDefault();j=(j+tabs.length)%tabs.length;tabs[j].focus();tabs[j].click()};
+ el.onscroll=()=>segEdge(el);
+ if(window.ResizeObserver)new ResizeObserver(()=>segThumb(el,false)).observe(el)
+}
 function staffEditor(){
  syncStaff();
  const draft=c.staff.map(s=>({name:s.name,orig:s.name,subjects:[...s.subjects]})).sort((a,b)=>byName(a.name,b.name));
  const row=(s,i)=>'<div class="st-row"><input class="st-name" data-stname="'+i+'" maxlength="100" autocomplete="off" aria-label="선생님 이름" value="'+esc(s.name)+'"><div class="st-areas" role="group" aria-label="'+esc(s.name||'선생님')+' 과목">'+SUBJECTS.map(a=>'<label class="tg"><input type="checkbox" data-starea="'+i+'" value="'+esc(a)+'"'+(s.subjects.includes(a)?' checked':'')+'><span>'+esc(a)+'</span></label>').join('')+'</div><button type="button" class="plain small danger" data-stdel="'+i+'" aria-label="'+esc(s.name||'선생님')+' 삭제">삭제</button></div>';
- const render=()=>{$('stList').innerHTML=draft.length?draft.map(row).join(''):'<p class="empty">아직 선생님이 없어요. 위에서 이름을 넣고 추가하세요.</p>';$('stCount').textContent=draft.length+'명'};
+ let tab='',shown=new Set(draft);/* 고른 과목 탭. 탭을 바꾸기 전까지는 과목을 꺼도 줄이 그대로 보인다 */
+ const counts=()=>$('stTabs').querySelectorAll('[role=tab]').forEach(b=>{const a=b.dataset.sttab,n=a?draft.filter(s=>s.subjects.includes(a)).length:draft.length;b.querySelector('b').textContent=n;b.dataset.label=(a||'전체')+' '+n});
+ const render=(snap=true)=>{
+  const vis=draft.map((s,i)=>[s,i]).filter(([s])=>shown.has(s));
+  $('stList').innerHTML=vis.length?vis.map(([s,i])=>row(s,i)).join(''):'<p class="empty">'+(tab&&draft.length?esc(tab)+' 선생님이 없어요. 위에서 이름을 넣고 추가하면 '+esc(tab)+' 과목으로 들어가요.':'아직 선생님이 없어요. 위에서 이름을 넣고 추가하세요.')+'</p>';
+  counts();if(snap)segThumb($('stTabs'),false)
+ };
+ const pickTab=a=>{
+  const el=$('stTabs');tab=a;shown=new Set(draft.filter(s=>!a||s.subjects.includes(a)));
+  el.querySelectorAll('[role=tab]').forEach(b=>{const on=b.dataset.sttab===a;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;if(on)$('stList').setAttribute('aria-labelledby',b.id)});
+  $('stNew').placeholder=a?'새 '+a+' 선생님 이름':'새 선생님 이름';$('stNew').setAttribute('aria-label',$('stNew').placeholder);
+  const list=$('stList');render(false);list.scrollTop=0;segThumb(el);
+  el.querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest',inline:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
+ };
  show('<div class="head"><h2>선생님 명단</h2>'+closer('취소')+'</div><p class="sub">선생님마다 맡는 과목을 고르세요. 담당 선생님 목록에는 수업의 과목 영역과 과목이 맞는 선생님만 나오고, 자율 선택 수업에는 모든 선생님이 나와요.</p>'+
+  '<div class="sseg st-tabs" id="stTabs" role="tablist" aria-label="과목별 선생님"><span class="sseg-thumb" aria-hidden="true"></span>'+['',...SUBJECTS].map((a,j)=>'<button type="button" role="tab" id="stTab'+j+'" data-sttab="'+esc(a)+'" aria-controls="stList" aria-selected="'+!j+'" tabindex="'+(j?-1:0)+'"><span>'+(a?esc(a):'전체')+' <b></b></span></button>').join('')+'</div>'+
   '<div class="st-add"><input id="stNew" maxlength="100" autocomplete="off" placeholder="새 선생님 이름" aria-label="새 선생님 이름"><button type="button" id="stAdd">'+ico('add',16)+'추가</button></div>'+
-  '<h3 class="st-h">선생님 <span id="stCount" class="sub"></span></h3><div id="stList" class="st-list"></div><p id="stErr" class="err" role="alert"></p>'+
+  '<div id="stList" class="st-list" role="tabpanel" aria-labelledby="stTab0"></div><p id="stErr" class="err" role="alert"></p>'+
   '<div class="actions"><div class="right"><button type="button" id="stSave" class="primary">저장</button></div></div>');
  modal.classList.add('wide');
  editMsg='바꾼 선생님 명단을 저장하지 않고 닫을까요?';editDirty=false;
  const fail=(t,el)=>{$('stErr').textContent=t;el?.focus()};
  const addOne=()=>{const el=$('stNew'),v=norm(el.value);if(!v)return fail('추가할 선생님 이름을 입력하세요.',el);if(draft.some(s=>norm(s.name)===v))return fail('“'+v+'” 선생님이 이미 있어요.',el);
-  draft.push({name:v,orig:'',subjects:[]});editDirty=true;el.value='';$('stErr').textContent='';render();$('stList').querySelector('[data-stname="'+(draft.length-1)+'"]')?.closest('.st-row').querySelector('input[type=checkbox]')?.focus()};
+  const one={name:v,orig:'',subjects:tab?[tab]:[]};draft.push(one);shown.add(one);editDirty=true;el.value='';$('stErr').textContent='';render();
+  const added=$('stList').querySelector('[data-stname="'+(draft.length-1)+'"]')?.closest('.st-row');added?.scrollIntoView({block:'nearest'});
+  if(tab)el.focus();else added?.querySelector('input[type=checkbox]')?.focus()};/* 과목 탭에서는 이름을 이어서 넣을 수 있게 입력칸에 남는다 */
  $('stAdd').onclick=addOne;$('stNew').onkeydown=e=>{if(!e.isComposing&&e.key==='Enter'){e.preventDefault();addOne()}};
  modal.oninput=e=>{const el=e.target;
   if(el.dataset.stname!=null){draft[+el.dataset.stname].name=el.value;editDirty=true}
-  else if(el.dataset.starea!=null){const s=draft[+el.dataset.starea];s.subjects=el.checked?[...new Set([...s.subjects,el.value])]:s.subjects.filter(a=>a!==el.value);editDirty=true}
+  else if(el.dataset.starea!=null){const s=draft[+el.dataset.starea];s.subjects=el.checked?[...new Set([...s.subjects,el.value])]:s.subjects.filter(a=>a!==el.value);editDirty=true;counts();segThumb($('stTabs'),false)}
  };
- modal.onclick=e=>{const b=e.target.closest('[data-stdel]');if(!b)return;const i=+b.dataset.stdel;draft.splice(i,1);editDirty=true;render();
+ modal.onclick=e=>{const t=e.target.closest('[data-sttab]');if(t){if(t.dataset.sttab!==tab)pickTab(t.dataset.sttab);return}const b=e.target.closest('[data-stdel]');if(!b)return;const i=+b.dataset.stdel;draft.splice(i,1);editDirty=true;render();
   const rows=$('stList').querySelectorAll('[data-stdel]');(rows[Math.min(i,rows.length-1)]||$('stNew')).focus()};
  modal.oncancel=e=>{if(editDirty){e.preventDefault();safeClose().then(ok=>ok&&hide())}};
  $('stSave').onclick=async()=>{
@@ -953,7 +1003,7 @@ function staffEditor(){
   try{c=validate(c)}catch(e){return fail(e.message)}
   dirty=true;hide();draw();note('선생님 명단을 저장했어요. 설정 파일 저장으로 보관하세요.')
  };
- render();$('stNew').focus()
+ render();segKeys($('stTabs'));$('stNew').focus()
 }
 function teacherPage(){
  syncStaff();const n=c.staff.length;
