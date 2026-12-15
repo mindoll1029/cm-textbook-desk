@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src https://script.google.com https://script.googleusercontent.com; object-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="description" content="CM 교재 데스크에서 DSA 원생 명단을 읽고 수업과 교재를 연결해 신청 조건을 검토합니다.">
 <title>CM 교재 데스크 | 수업 연결과 신청 판정</title>
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="CM 교재 데스크">
@@ -93,6 +93,16 @@ label.field input { width: 100%; }
 .none svg { color: var(--ok-ink); }
 .demo { display: flex; align-items: center; gap: 8px; margin: auto 0 0; padding: 12px 4px 0 10px; border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--label-2); }
 .demo .dot { margin: 0; }
+/* 구글 시트 상태 줄: 사이드바 아래, 누르면 연결 창 */
+.sync { display: flex; align-items: center; gap: 8px; width: 100%; height: auto; margin: auto 0 0; padding: 10px 4px 10px 10px; border-top: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: none; font-size: var(--fs-xs); font-weight: 400; color: var(--label-2); text-align: left; }
+.sync:hover { background: rgba(0, 0, 0, .04); }
+.sync .dot { margin: 0; }
+.sync span { flex: 1; min-width: 0; line-height: 1.35; }
+.sync b { display: block; font-size: var(--fs-sm); font-weight: 600; color: var(--label); }
+.sync:not([hidden]) + .demo { margin-top: 0; }
+.dot.ok { background: var(--ok); } .dot.bad { background: var(--bad-ink); }
+.dfields.one { grid-template-columns: minmax(0, 1fr); }
+.sh-now { margin-top: var(--sp-4); font-size: var(--fs-sm); color: var(--label-2); }
 .demo span { flex: 1; line-height: 1.35; }
 .demo b { display: block; font-size: var(--fs-sm); color: var(--label); }
 .tool { grid-column: 2; display: flex; align-items: center; gap: var(--sp-4); min-height: 56px; padding: var(--sp-2) var(--sp-5); background: rgba(250, 250, 252, .94); border-bottom: 1px solid var(--line); }
@@ -484,6 +494,7 @@ dialog.scan[open] { display: flex; flex-direction: column; }
   .it { width: auto; }
   .brand { padding-bottom: 4px; }
   .demo { margin: 0; padding: 0 0 0 10px; border-top: 0; }
+  .sync { width: auto; margin: 0; padding: 4px 8px; border-top: 0; border-radius: var(--r-sm); }
   .tool { flex-wrap: wrap; }
   .tool h1 { flex-basis: auto; }
   .search { order: 3; flex: 1 1 100%; }
@@ -511,6 +522,7 @@ dialog.scan[open] { display: flex; flex-direction: column; }
  <a class="brand" href="#master"><span class="mark"><svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 5h6a3 3 0 0 1 3 3v12a2.5 2.5 0 0 0-2.5-2.5H3zM21 5h-6a3 3 0 0 0-3 3v12a2.5 2.5 0 0 1 2.5-2.5H21z"/></svg></span><span><b>CM 교재 데스크</b><small>오프라인 시험판</small></span></a>
  <nav id="nav" aria-label="업무 메뉴"></nav>
  <nav id="todo" aria-label="할 일"></nav>
+ <button type="button" id="syncBar" class="sync" data-do="sheet" hidden></button>
  <div id="demoBar" class="demo" hidden><i class="dot warn" aria-hidden="true"></i><span><b>연습 중</b>학번 1001~1004</span><button type="button" class="plain small" data-do="clear">연습 종료</button></div>
 </aside>
 <header class="tool">
@@ -520,7 +532,7 @@ dialog.scan[open] { display: flex; flex-direction: column; }
 </header>
 <main class="content" id="main"><noscript>자바스크립트를 허용한 최신 Edge 또는 Chrome에서 열어 주세요.</noscript></main>
 </div>
-<div id="menu" class="menu" popover><button type="button" data-do="kiosk">학생 화면 열기<small>태블릿 신청용</small></button><hr><button type="button" data-do="restore">설정 파일 불러오기</button><button type="button" data-do="save">설정 파일 저장<small>명단은 빼고 저장</small></button><hr><button type="button" class="danger" data-do="reset">모두 초기화</button></div>
+<div id="menu" class="menu" popover><button type="button" data-do="kiosk">학생 화면 열기<small>태블릿 신청용</small></button><button type="button" data-do="sheet">구글 시트 연결<small>지급·신청 기록</small></button><hr><button type="button" data-do="restore">설정 파일 불러오기</button><button type="button" data-do="save">설정 파일 저장<small>명단은 빼고 저장</small></button><hr><button type="button" class="danger" data-do="reset">모두 초기화</button></div>
 <div id="kiosk" class="kiosk" hidden aria-label="학생 교재 신청">
  <header class="k-top"><span class="mark" id="kMark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 5h6a3 3 0 0 1 3 3v12a2.5 2.5 0 0 0-2.5-2.5H3zM21 5h-6a3 3 0 0 0-3 3v12a2.5 2.5 0 0 1 2.5-2.5H21z"/></svg></span><b>교재 신청</b><span class="k-meta" id="kMeta">CM 교재 데스크</span><button type="button" class="plain k-home" id="kHome" data-k="home" hidden>처음으로</button><button type="button" class="plain k-full" id="kFull" data-k="full" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-6.5 6.5M10 20H4v-6M4 20l6.5-6.5"/></svg>전체 화면</button></header>
  <div class="k-wrap"><section class="k-left" id="kLeft"></section><aside class="k-form" aria-label="교재 신청서"><h2>교재 신청서</h2><p class="k-when" id="kWhen"></p><ol class="k-rows" id="kRows"></ol><div id="kSubmit"></div></aside></div>
@@ -770,7 +782,7 @@ const sect=(title,act,body)=>'<section class="sec"><div class="sec-h"><h2>'+titl
 const gr=(k,v,end='')=>'<div class="gr"><span class="k">'+k+'</span><span class="v">'+v+'</span>'+(end?'<span class="end">'+end+'</span>':'')+'</div>';
 function note(t){clearTimeout(timer);const el=$('toast');el.classList.remove('on');el.textContent='';requestAnimationFrame(()=>{el.textContent=t;el.classList.add('on')});timer=setTimeout(()=>{el.classList.remove('on');el.textContent=''},5000)}
 function show(s){modal.innerHTML=s;modal.setAttribute('aria-label',modal.querySelector('h2')?.textContent||'작업 창');if(!modal.open)modal.showModal()}
-function hide(){if(SC){SC=null;kStop()}editDirty=false;editMsg='';modal.classList.remove('wide','scan');modal.oninput=null;modal.oncancel=null;modal.onclick=null;modal.close();modal.innerHTML=''}
+function hide(){modal.onkeydown=null;if(SC){SC=null;kStop()}editDirty=false;editMsg='';modal.classList.remove('wide','scan');modal.oninput=null;modal.oncancel=null;modal.onclick=null;modal.close();modal.innerHTML=''}
 const closer=(s='닫기')=>'<div class="act">'+btn(s,'close','plain')+'</div>';
 function err(e){show('<div class="head"><h2>처리하지 못했어요</h2></div><p>'+esc(e.message||e)+'</p><p class="sub">기존 명단과 설정은 그대로입니다.</p><div class="actions"><div class="right">'+btn('닫기','close','primary')+'</div></div>')}
 function ask(msg,yes='확인',one=false){
@@ -974,7 +986,7 @@ function commit(el,step){
 
 function adopt(newM){
  check(!c.sig||newM.sig===c.sig,'이전 설정과 과목 열 구성이 다릅니다. 기존 설정을 저장하고 초기화한 후 다시 시도하세요.');
- lookup=null;results=[];requests=[];issues=[];reqPicked.clear();reqId=null;chosen.clear();m=newM;groups=[...m.groups.values()];c.sig=m.sig;term=filter=pplTerm='';pplOpen=false;$('lookupNo').value='';draw(0)
+ lookup=null;results=[];requests=[];issues=[];reqPicked.clear();reqId=null;chosen.clear();m=newM;groups=[...m.groups.values()];c.sig=m.sig;term=filter=pplTerm='';pplOpen=false;$('lookupNo').value='';draw(0);shWipe()
 }
 async function startDemo(){
  if((dirty||m||c.sig||c.books.length)&&!await ask('현재 명단과 설정을 지우고 가상 명단으로 연습할까요?','연습 시작'))return;
@@ -1097,7 +1109,7 @@ function give(j){
  ask(p.name+'('+no+') 학생에게 “'+r.b.name+'”을 지급할까요?'+(r.msg==='재지급 가능'?' 무료 재지급 1회를 쓰고, 이후에는 더 받을 수 없어요.':''),'지급').then(ok=>{
   if(!ok)return;
   const q=requests.find(x=>x.id===reqId&&x.no===no&&x.items.some(i=>i.bookId===r.b.id));
-  issues.push({no,bookId:r.b.id,day:lookup.when,at:Date.now(),reqId:q?q.id:null});
+  const rec={id:crypto.randomUUID(),no,bookId:r.b.id,day:lookup.when,at:Date.now(),reqId:q?q.id:null};issues.push(rec);shPut(shIssue(rec));
   lookup.sel=r.b.id;run();$('bookList')?.querySelectorAll('.bk')[j]?.focus();
   note('지급을 기록했습니다. 이 기기 메모리에만 남고 재고는 바뀌지 않습니다.')
  })
@@ -1115,7 +1127,7 @@ function bookCode(raw){
  else if(!r.yes)out=['bad','“'+b.name+'” · 지급할 수 없어요 ('+r.msg+')'];
  else{
   const q=requests.find(x=>x.id===reqId&&x.no===no&&x.items.some(i=>i.bookId===b.id));
-  bcUndo={no,bookId:b.id,day:lookup.when,at:Date.now(),reqId:q?q.id:null};issues.push(bcUndo);lookup.sel=b.id;run();
+  bcUndo={id:crypto.randomUUID(),no,bookId:b.id,day:lookup.when,at:Date.now(),reqId:q?q.id:null};issues.push(bcUndo);shPut(shIssue(bcUndo));lookup.sel=b.id;run();
   out=['ok','“'+b.name+'” 지급을 기록했어요.'+(r.msg==='재지급 가능'?' 무료 재지급 1회를 썼어요.':'')]
  }
  bcSay(out[0],out[1],out[0]==='ok');if(SC)scDraw(out);return out
@@ -1125,7 +1137,7 @@ function bcSay(kind,text,undo=false){
  el.innerHTML=text?ico(kind==='ok'?'tick':kind==='bad'?'warn':'info',15)+'<span>'+esc(text)+'</span>'+(undo?btn('되돌리기','bcUndo','plain small'):''):''
 }
 function bcRevert(rec){
- const i=issues.indexOf(rec);if(i<0)return;issues.splice(i,1);if(bcUndo===rec)bcUndo=null;
+ const i=issues.findIndex(x=>x===rec||rec.id&&x.id===rec.id);if(i<0)return;issues.splice(i,1);if(bcUndo&&(bcUndo===rec||bcUndo.id===rec.id))bcUndo=null;shPut(shIssue(rec,'취소'));
  const b=c.books.find(x=>x.id===rec.bookId),t='“'+(b?b.name:'교재')+'” 지급 기록을 되돌렸어요.';lookup.sel=rec.bookId;run();bcSay('info',t);if(SC)scDraw(['info',t])
 }
 /* 교재 스캔 창: 왼쪽(세로 화면은 위) 카메라, 오른쪽(세로 화면은 아래) 지급할 교재 목록 */
@@ -1334,7 +1346,7 @@ function kSubmit(){
   return {...x,msg,yes,enrolled,kind:dup?'dup':yes&&enrolled?'ok':'check'}
  });
  const fresh=items.filter(i=>i.kind!=='dup');
- if(fresh.length)requests.push({id:crypto.randomUUID(),no:K.no,reason:K.reason,lost,day,at:at.getTime(),items:fresh,done:false});
+ if(fresh.length){const q={id:crypto.randomUUID(),no:K.no,reason:K.reason,lost,day,at:at.getTime(),items:fresh.map(({bookId,key,teacher,name})=>({bookId,key,teacher,name})),done:false};requests.push(q);shPut(shReq(q))}
  K.result={items,at};K.step='done';K.fresh=3;kRender();nav();
  let left=15;const count=()=>{const el=$('kCount');if(el)el.textContent=left+'초 뒤 처음 화면으로 돌아가요';if(left--<=0)return kReset();kTick=setTimeout(count,1000)};count()
 }
@@ -1549,6 +1561,138 @@ function reqBar(){
  el.innerHTML='<div class="req">'+ico('info',20)+'<div><b>학생 신청 '+hm(new Date(r.at))+'</b></div>'+(r.done?cap('확인 완료','ok','tick'):btn('확인 완료','reqDone','small'))+'</div>'
 }
 
+/* 구글 시트 연동: 지급 기록과 학생 신청을 사용자의 구글 시트(Apps Script 웹 앱)에 저장하고, CM 기기는 다시 읽어 온다.
+   주소와 키는 기기마다 설정에서 넣고 이 기기에만 둔다(공개 파일·설정 파일에는 넣지 않음). 연습 중에는 보내지도 읽지도 않는다.
+   CM 기기 키는 읽고 쓰기, 학생 화면 키는 새 신청 추가만 된다. 못 보낸 기록은 이 기기에 모아 두었다가 다시 보낸다. */
+const SH_CFG='cmDesk.sheet',SH_OUT='cmDesk.outbox';
+let sh={url:'',key:'',role:''},shOut=[],shSince=0,shGen=0,shBusy=false,shPullBusy=false,shState='',shMsg='',shAt=0,shPollT=0;
+const shOn=()=>!!(sh.url&&sh.key)&&!isDemo;
+const shUrlOk=u=>/^https:\/\/script\.google\.com\/(macros|a\/macros\/[\w.-]+)\/s\/[\w-]+\/exec$/.test(u);
+function shLoad(){
+ try{const v=JSON.parse(localStorage.getItem(SH_CFG)||'null');if(v&&shUrlOk(v.url)&&typeof v.key==='string')sh={url:v.url,key:v.key,role:v.role==='kiosk'?'kiosk':'cm'}}catch{}
+ try{const o=JSON.parse(localStorage.getItem(SH_OUT)||'[]');if(Array.isArray(o))shOut=o.filter(x=>x&&typeof x.id==='string')}catch{}
+}
+function shSave(){try{localStorage.setItem(SH_OUT,JSON.stringify(shOut))}catch{}}
+async function shCall(body){
+ const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),25000);
+ try{
+  /* 글자(text/plain)로 보내야 사전 요청 없이 Apps Script에 닿는다 */
+  const r=await fetch(sh.url,{method:'POST',body:JSON.stringify({...body,key:sh.key}),signal:ctl.signal,cache:'no-store',credentials:'omit'});
+  let j=null;try{j=await r.json()}catch{}
+  if(!j)throw new Error(r.ok?'시트 응답을 읽지 못했어요. 웹 앱 배포의 액세스 권한이 “모든 사용자”인지 확인하세요.':'시트에 연결하지 못했어요 ('+r.status+').');
+  if(!j.ok)throw new Error(j.error||'시트가 요청을 거절했어요.');
+  return j
+ }catch(e){throw e.name==='AbortError'?new Error('시트 응답이 너무 늦어요. 잠시 뒤 다시 시도해요.'):e instanceof TypeError?new Error('시트에 연결하지 못했어요. 인터넷 연결을 확인하세요.'):e}
+ finally{clearTimeout(t)}
+}
+const shName=no=>m?.people.get(no)?.name||'';
+function shIssue(x,status){const b=c.books.find(v=>v.id===x.bookId);return {type:'issue',id:x.id,status:status||(x.prior?'이전 지급':'지급'),day:x.day||'',at:x.at,no:x.no,name:shName(x.no),bookId:x.bookId,book:b?b.name:'',reqId:x.reqId||''}}
+function shReq(r,status){return {type:'request',id:r.id,status:status||(r.done?'확인 완료':'확인 대기'),day:r.day,at:r.at,no:r.no,name:shName(r.no),reason:r.reason,reasonName:reasonName(r.reason),lost:!!r.lost,books:r.items.map(i=>i.name).join(', '),items:r.items}}
+function shPut(row){
+ if(!shOn()||!row.id||sh.role==='kiosk'&&row.type!=='request')return;
+ shOut=shOut.filter(x=>!(x.type===row.type&&x.id===row.id));shOut.push(row);shSave();shStatus();shFlush()
+}
+async function shFlush(){
+ if(shBusy||!shOut.length||!shOn())return;shBusy=true;shStatus();
+ const batch=shOut.slice(0,40);let again=false;
+ try{const j=await shCall({action:'put',rows:batch});shOut=shOut.filter(x=>!batch.includes(x));shSave();shState='ok';shMsg='';shAt=Date.now();if(j.role)sh.role=j.role;again=shOut.length>0}
+ catch(e){shState='err';shMsg=e.message}
+ finally{shBusy=false;shStatus()}
+ if(again)shFlush()
+}
+/* 시트 기록을 이 기기 기록에 합친다. 아직 못 보낸 기록은 이 기기 것이 최신이다. */
+function shMerge(j){
+ const pend=new Set(shOut.map(x=>x.type+':'+x.id));let changed=false,added=0;
+ for(const x of j.issues||[]){
+  if(!x.id||pend.has('issue:'+x.id))continue;const i=issues.findIndex(y=>y.id===x.id);
+  if(x.status==='취소'){if(i>=0){issues.splice(i,1);changed=true}continue}
+  const rec={id:x.id,no:String(x.no),bookId:String(x.bookId),day:String(x.day||''),at:+x.at||0,reqId:x.reqId||null};if(x.status==='이전 지급')rec.prior=true;
+  const o=issues[i];
+  if(!o){issues.push(rec);changed=true}
+  else if(o.no!==rec.no||o.bookId!==rec.bookId||o.day!==rec.day||!!o.prior!==!!rec.prior||(o.reqId||null)!==rec.reqId||Math.abs(o.at-rec.at)>2000){issues[i]=rec;changed=true}
+ }
+ for(const x of j.requests||[]){
+  if(!x.id||pend.has('request:'+x.id))continue;const i=requests.findIndex(y=>y.id===x.id);
+  if(x.status==='삭제'){if(i>=0){requests.splice(i,1);reqPicked.delete(x.id);if(reqId===x.id)reqId=null;changed=true}continue}
+  const r={id:x.id,no:String(x.no),reason:String(x.reason||''),lost:!!x.lost,day:String(x.day||''),at:+x.at||0,items:(x.items||[]).map(({bookId,key,teacher,name})=>({bookId,key,teacher,name})),done:x.status==='확인 완료'};
+  const o=requests[i];
+  if(!o){requests.push(r);changed=true;if(!r.done)added++}
+  else if(o.done!==r.done||o.no!==r.no||o.items.length!==r.items.length){requests[i]={...o,...r,at:o.at};changed=true}
+ }
+ return {changed,added}
+}
+async function shPull(){
+ if(!shOn()||sh.role!=='cm'||shPullBusy)return;
+ shPullBusy=true;const gen=shGen,full=!shSince;
+ try{
+  const j=await shCall({action:'load',since:shSince});
+  if(gen!==shGen||!shOn())return;
+  const ch=shMerge(j);shSince=Math.max(1,j.now-60000);shState='ok';shMsg='';shAt=Date.now();
+  /* 처음 읽을 때 시트에 없는 이 기기 기록(연결 전에 생긴 것)은 올린다 */
+  if(full){const seen=new Set([...j.issues.map(x=>'i'+x.id),...j.requests.map(x=>'r'+x.id)]);for(const x of issues){x.id||=crypto.randomUUID();if(!seen.has('i'+x.id))shPut(shIssue(x))}for(const r of requests)if(!seen.has('r'+r.id))shPut(shReq(r))}
+  if(ch.changed)shRefresh(full?0:ch.added)
+ }catch(e){if(gen===shGen){shState='err';shMsg=e.message}}
+ finally{shPullBusy=false;shStatus();if(gen!==shGen&&shOn())setTimeout(shPull,0)}
+}
+function shRefresh(added){
+ nav();
+ if(tab===3&&m&&$('kiosk').hidden){const f=document.activeElement,d=root.contains(f)?f.dataset?.do:'';run();if(d)root.querySelector('[data-do="'+d+'"]')?.focus({preventScroll:true})}
+ if(SC)scDraw();
+ if(added)note('새 학생 신청 '+added+'건이 들어왔어요.')
+}
+function shTick(){
+ clearTimeout(shPollT);if(!sh.url)return;shPollT=setTimeout(shTick,20000);if(!shOn())return;
+ if(sh.role==='cm'&&document.visibilityState!=='hidden')shPull().then(shFlush);else shFlush()
+}
+/* 이 기기 기록을 비운 뒤(명단 새로 열기, 모두 초기화, 연습 시작·종료) 시트에서 처음부터 다시 읽는다 */
+function shWipe(){shGen++;shSince=0;shStatus();if(sh.url)shTick()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&shOn())shTick()});
+window.addEventListener('online',()=>{if(shOn())shTick()});
+function shDesc(){
+ if(!sh.url)return '연결되어 있지 않아요.';
+ if(isDemo)return '연습 중에는 시트에 저장하지 않아요.';
+ const n=shOut.length,who=sh.role==='kiosk'?'학생 화면 기기 (학생 신청만 보내요)':'CM 기기 (지급·신청 기록을 읽고 써요)';
+ return who+(shState==='err'?' · 연결 확인 필요: '+shMsg:shAt?' · 마지막 확인 '+hm(new Date(shAt)):'')+(n?' · 보낼 기록 '+n+'건':'')
+}
+function shStatus(){
+ const el=$('syncBar');if(!el)return;el.hidden=!sh.url;if(!sh.url)return;
+ const n=shOut.length;let dot='',t='구글 시트 연결 중',sub='';
+ if(isDemo){t='구글 시트 쉬는 중';sub='연습은 저장하지 않아요'}
+ else if(shState==='err'){dot='bad';t='시트 연결 확인 필요';sub=n?'보내지 못한 기록 '+n+'건':'다시 시도하는 중'}
+ else if(shBusy||n){dot='warn';t='시트에 저장 중';sub=n?'보낼 기록 '+n+'건':''}
+ else if(shState==='ok'){dot='ok';t='구글 시트 연결됨';sub=(sh.role==='kiosk'?'학생 신청만 보내요 · ':'')+hm(new Date(shAt))+' 확인'}
+ el.innerHTML='<i class="dot '+dot+'" aria-hidden="true"></i><span><b>'+t+'</b>'+esc(sub)+'</span>';
+ el.title=shState==='err'?shMsg:'';el.setAttribute('aria-label','구글 시트 연결: '+t+(sub?', '+sub:''))
+}
+function sheetEditor(){
+ const on=!!sh.url;
+ show('<div class="head"><h2>구글 시트 연결</h2>'+closer()+'</div><p class="sub">구글 시트에 붙인 Apps Script 웹 앱의 주소와 키를 넣으세요. CM 기기에는 <b>CM 기기 키</b>, 학생이 신청하는 태블릿에는 <b>학생 화면 키</b>를 넣어요. 주소와 키는 이 기기에만 저장되고, 설정 파일과 깃허브 파일에는 들어가지 않아요.</p>'+
+  '<div class="dfields one"><label>웹 앱 주소<input id="shUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="'+esc(sh.url)+'"></label><label>키<input id="shKey" autocomplete="off" spellcheck="false" value="'+esc(sh.key)+'"></label></div>'+
+  '<p class="sh-now" id="shNow">'+esc(shDesc())+'</p><p id="shErr" class="err" role="alert"></p>'+
+  '<div class="actions">'+(on?btn('연결 끊기','shOff','plain danger'):'')+'<div class="right"><button type="button" class="primary" id="shGo">'+(on?'다시 연결':'연결')+'</button></div></div>');
+ const go=async()=>{
+  const url=$('shUrl').value.trim(),key=$('shKey').value.trim(),e=$('shErr'),b=$('shGo');e.textContent='';
+  if(!shUrlOk(url)){e.textContent='웹 앱 주소는 https://script.google.com/macros/s/…/exec 모양이어야 해요. 배포할 때 나온 “웹 앱” 주소를 넣으세요.';return $('shUrl').focus()}
+  if(!key){e.textContent='키를 넣어 주세요.';return $('shKey').focus()}
+  b.disabled=true;b.textContent='확인하는 중…';const prev=sh;sh={url,key,role:''};
+  try{
+   const j=await shCall({action:'ping'});sh.role=j.role==='kiosk'?'kiosk':'cm';
+   try{localStorage.setItem(SH_CFG,JSON.stringify(sh))}catch{}
+   shState='ok';shMsg='';shAt=Date.now();hide();shWipe();
+   note(sh.role==='cm'?'구글 시트에 연결했어요. 이 기기는 CM 기기예요.':'구글 시트에 연결했어요. 이 기기는 학생 신청만 보내요.')
+  }catch(x){sh=prev;e.textContent=x.message;b.disabled=false;b.textContent=on?'다시 연결':'연결'}
+ };
+ $('shGo').onclick=go;modal.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&e.target.matches('#shUrl,#shKey')){e.preventDefault();go()}};
+ (on?$('shGo'):$('shUrl')).focus()
+}
+function shOff(){
+ const n=shOut.length;
+ ask(n?'보내지 못한 기록 '+n+'건이 있어요. 연결을 끊으면 이 기록은 시트에 저장되지 않아요. 끊을까요?':'이 기기의 구글 시트 연결을 끊을까요? 시트에 있는 기록은 그대로 남아요.','연결 끊기').then(ok=>{
+  if(!ok)return;sh={url:'',key:'',role:''};shOut=[];shSave();try{localStorage.removeItem(SH_CFG)}catch{}
+  clearTimeout(shPollT);shGen++;shSince=0;shState='';shMsg='';hide();shStatus();note('구글 시트 연결을 끊었어요. 이 기기의 지금 기록은 그대로 보여요.')
+ })
+}
+
 function catalog(rows){
  let index=rows.slice(0,30).findIndex(a=>a.some(t=>/교재명|도서명|상품명|교재이름/.test(t)));if(index<0)index=0;
  const cellOptions=i=>rows[i].map((v,j)=>v?opt(j,(j+1)+'열 / '+v,/교재명|도서명|상품명/.test(v)):'').join('');
@@ -1587,7 +1731,7 @@ async function readFile(file){
 }
 async function reset(){
  if(!await ask('명단과 연결 설정을 모두 비울까요? 저장하지 않은 변경은 사라집니다.','모두 비우기'))return;
- lookup=null;results=[];requests=[];issues=[];reqPicked.clear();reqId=null;chosen.clear();c=config();m=null;groups=[];dirty=isDemo=false;term=filter=pplTerm='';pplOpen=false;$('lookupNo').value='';draw(0)
+ lookup=null;results=[];requests=[];issues=[];reqPicked.clear();reqId=null;chosen.clear();c=config();m=null;groups=[];dirty=isDemo=false;term=filter=pplTerm='';pplOpen=false;$('lookupNo').value='';draw(0);shWipe()
 }
 function saveConfig(){
  const blob=new Blob([JSON.stringify(validate(c),null,2)],{type:'application/json'});
@@ -1607,13 +1751,15 @@ function dispatch(a,el){
  switch(a){
   case 'kiosk':closeMenu();return kOpen();
   case 'requests':return openReq();
-  case 'reqDone':{const r=requests.find(x=>x.id===reqId);if(r){r.done=true;nav();reqBar();note('확인 완료로 표시했습니다. 지급 기록과 재고는 바뀌지 않습니다.')}return}
+  case 'reqDone':{const r=requests.find(x=>x.id===reqId);if(r){r.done=true;shPut(shReq(r));nav();reqBar();note('확인 완료로 표시했습니다. 지급 기록과 재고는 바뀌지 않습니다.')}return}
   case 'reqList':return toList();
   case 'bookScan':return scOpen();
+  case 'sheet':closeMenu();return sheetEditor();
+  case 'shOff':return shOff();
   case 'bcUndo':return bcUndo&&bcRevert(bcUndo);
   case 'pplToggle':{pplOpen=!pplOpen;const s=$('pplSec'),b=document.querySelector('[data-do="pplToggle"]');if(s)s.hidden=!pplOpen;if(b){b.setAttribute('aria-expanded',pplOpen);b.textContent=pplOpen?'명단 닫기':'명단 보기'}if(pplOpen)pplTable();return}
-  case 'reqDelSel':{const n=reqPicked.size;if(!n)return;ask('학생 신청 '+n+'건을 지울까요? 지운 신청은 되돌릴 수 없어요. 지급 기록은 그대로 남아요.','지우기').then(ok=>{if(!ok)return;requests=requests.filter(r=>!reqPicked.has(r.id));if(!requests.some(r=>r.id===reqId))reqId=null;reqPicked.clear();nav();if(tab===3)run();note('학생 신청 '+n+'건을 지웠습니다.')});return}
-  case 'prior':{const no=norm(lookup?.number),r=results.find(x=>x.b.id===lookup.sel);if(!r)return;ask('학번 '+no+' 학생이 “'+r.b.name+'”을 수업에서 이미 받았다고 기록할까요? 지급 기록 1회로 남아요.','기록').then(ok=>{if(!ok)return;issues.push({no,bookId:r.b.id,day:'',at:Date.now(),prior:true});run();note('이전 지급을 기록했습니다.')});return}
+  case 'reqDelSel':{const n=reqPicked.size;if(!n)return;ask('학생 신청 '+n+'건을 지울까요? 지운 신청은 되돌릴 수 없어요. 지급 기록은 그대로 남아요.','지우기').then(ok=>{if(!ok)return;requests.filter(r=>reqPicked.has(r.id)).forEach(r=>shPut(shReq(r,'삭제')));requests=requests.filter(r=>!reqPicked.has(r.id));if(!requests.some(r=>r.id===reqId))reqId=null;reqPicked.clear();nav();if(tab===3)run();note('학생 신청 '+n+'건을 지웠습니다.')});return}
+  case 'prior':{const no=norm(lookup?.number),r=results.find(x=>x.b.id===lookup.sel);if(!r)return;ask('학번 '+no+' 학생이 “'+r.b.name+'”을 수업에서 이미 받았다고 기록할까요? 지급 기록 1회로 남아요.','기록').then(ok=>{if(!ok)return;const rec={id:crypto.randomUUID(),no,bookId:r.b.id,day:'',at:Date.now(),prior:true};issues.push(rec);shPut(shIssue(rec));run();note('이전 지급을 기록했습니다.')});return}
   case 'add':return editBook(c.books.length);
   case 'bulk':return bulk();
   case 'staff':return staffEditor();
@@ -1645,4 +1791,5 @@ window.addEventListener('beforeunload',e=>{if(dirty||editDirty){e.preventDefault
 document.querySelector('.brand').addEventListener('click',e=>{e.preventDefault();go(0)});
 window.addEventListener('hashchange',()=>{const n=tabs.indexOf(location.hash.slice(1));if(n>=0&&n!==tab)draw(n)});
 draw(Math.max(0,tabs.indexOf(location.hash.slice(1))));
+shLoad();shStatus();if(sh.url)shTick();
 </script></body></html>
