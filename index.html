@@ -76,7 +76,6 @@ label.field input { width: 100%; }
 .brand b { display: block; font-size: var(--fs-md); line-height: 1.2; }
 .brand small { display: block; font-size: var(--fs-xs); color: var(--label-2); }
 .sh { margin: 14px 10px 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--label-2); }
-.sh label { display: inline; font-size: inherit; color: inherit; }
 .it { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; height: 32px; padding: 0 10px; border-radius: var(--r-sm); background: transparent; box-shadow: none; font-weight: 400; text-align: left; }
 .it svg { color: var(--blue); }
 .it span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -92,9 +91,6 @@ label.field input { width: 100%; }
 .side:focus-within .it.on .dot { background: #fff; }
 .none { display: flex; align-items: center; gap: 8px; padding: 6px 10px; font-size: var(--fs-sm); color: var(--label-2); }
 .none svg { color: var(--ok-ink); }
-#roster select { width: calc(100% - 20px); margin: 2px 10px 0; }
-#roster select.need { box-shadow: 0 0 0 2px var(--hold); }
-.help { margin: 6px 10px 0; font-size: var(--fs-xs); color: var(--label-2); }
 .demo { display: flex; align-items: center; gap: 8px; margin: auto 0 0; padding: 12px 4px 0 10px; border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--label-2); }
 .demo .dot { margin: 0; }
 .demo span { flex: 1; line-height: 1.35; }
@@ -187,6 +183,7 @@ tbody tr:has(input[type=checkbox]:checked) td { background: rgba(0, 102, 214, .0
 td strong, td.lead { font-weight: 600; }
 th.pick, td.pick { width: 44px; padding-right: 0; }
 td.num { white-space: nowrap; }
+td.subs { color: var(--label-2); font-size: var(--fs-sm); }
 td.who { min-width: 240px; }
 td.who input { width: 100%; }
 td.end { width: 1%; text-align: right; }
@@ -420,14 +417,10 @@ progress { width: 100%; margin-top: var(--sp-4); accent-color: var(--blue); }
 @media (max-width: 60rem) {
   .app { display: block; height: auto; }
   .side { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-right: 0; border-bottom: 1px solid var(--line); }
-  .side .sh:not(:has(label)) { display: none; }
+  .side .sh { display: none; }
   .side ul { display: flex; flex-wrap: wrap; gap: 2px; }
   .it { width: auto; }
   .brand { padding-bottom: 4px; }
-  #roster { display: flex; align-items: center; gap: var(--sp-2); }
-  #roster .sh { margin: 0 0 0 10px; }
-  #roster select { width: auto; margin: 0; }
-  .help { display: none; }
   .demo { margin: 0; padding: 0 0 0 10px; border-top: 0; }
   .tool { flex-wrap: wrap; }
   .tool h1 { flex-basis: auto; }
@@ -454,7 +447,6 @@ progress { width: 100%; margin-top: var(--sp-4); accent-color: var(--blue); }
  <a class="brand" href="#master"><span class="mark"><svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 5h6a3 3 0 0 1 3 3v12a2.5 2.5 0 0 0-2.5-2.5H3zM21 5h-6a3 3 0 0 0-3 3v12a2.5 2.5 0 0 1 2.5-2.5H21z"/></svg></span><span><b>CM 교재 데스크</b><small>오프라인 시험판</small></span></a>
  <nav id="nav" aria-label="업무 메뉴"></nav>
  <nav id="todo" aria-label="할 일"></nav>
- <div id="roster"></div>
  <div id="demoBar" class="demo" hidden><i class="dot warn" aria-hidden="true"></i><span><b>연습 중</b>학번 1001~1004</span><button type="button" class="plain small" data-do="clear">연습 종료</button></div>
 </aside>
 <header class="tool">
@@ -641,10 +633,9 @@ function validate(c){
  check(pending.every(([k,v])=>k.startsWith('[')&&typeof v==='string'&&v.length<=100),'담당 변경 기록을 확인하세요.');
  return {v:1,review:Object.fromEntries(pending.filter(([k])=>c.books.some(b=>b.keys.includes(k)))),sig:c.sig,teachers:Object.fromEntries(t),books:c.books.map(({name,id,barcode,start,keys})=>({name,id,barcode,start,keys}))}
 }
-function eligibility(m,c,p,b,day,active,count=0,lost=false){
+function eligibility(m,c,p,b,day,count=0,lost=false){
  const prior=p.keys.filter(k=>b.keys.includes(k)&&!m.groups.get(k).hold&&c.teachers[k]&&!(k in (c.review||{})));
- if(!active||active==='상태 없음')return ['허용 상태 선택 필요',false];
- if(p.st!==active)return ['신청 보류 ('+p.st+')',false];
+ if(p.st!=='재원')return ['신청 보류 ('+p.st+')',false];
  if(!prior.length&&p.keys.some(k=>b.keys.includes(k)&&k in (c.review||{})))return ['교재 재확인 필요',false];
  if(!prior.length)return ['연결 수업 없음',false];
  if(day<b.start||day>endDate(b.start))return ['신청 기간 외',false];
@@ -680,7 +671,7 @@ const chip=(s,c='')=>'<span class="chip '+c+'">'+esc(s)+'</span>';
 const btn=(s,a,c='')=>'<button type="button" class="'+c+'" data-do="'+a+'">'+s+'</button>';
 const opt=(v,s,sel=false)=>'<option value="'+esc(v)+'" '+(sel?'selected':'')+'>'+esc(s)+'</option>';
 const table=(cols,rows,empty='표시할 항목이 없습니다.',cls='')=>'<div class="scroll"><table class="'+cls+'"><thead><tr>'+cols.map(s=>'<th scope="col"'+(s.startsWith('<input')?' class="pick"':'')+'>'+s+'</th>').join('')+'</tr></thead><tbody>'+(rows||'<tr><td class="empty" colspan="'+cols.length+'">'+empty+'</td></tr>')+'</tbody></table></div>';
-let c=config(),m=null,tab=0,groups=[],active='',isDemo=false,dirty=false,timer,job='master',filter='',term='';
+let c=config(),m=null,tab=0,groups=[],isDemo=false,dirty=false,timer,job='master',filter='',term='',pplTerm='';
 let lookup=null,editDirty=false,bookTerm='',chosen=new Set(),visible=[],results=[],requests=[],reqId=null,issues=[],reqPicked=new Set();
 const tabs=['master','teachers','books','check'],titles=['원생 명단','선생님 연결','교재','신청 내역'];
 const symbols={
@@ -722,7 +713,6 @@ function ask(msg,yes='확인',one=false){
  })
 }
 const safeClose=async()=>!editDirty||await ask('편집한 교재 내용을 적용하지 않고 닫을까요?','닫기');
-const stopped=k=>/수료|퇴원|퇴소|퇴학|제적|휴원|미입소|상태 없음/.test(k);
 const pendingKeys=()=>groups.filter(g=>g.k in c.review);
 const shortCourse=g=>[g.slot,g.subject===g.slot?'':g.subject,g.group,g.free?'● 자율':g.combo].filter(Boolean).join(' / ');
 const groupLabel=g=>[g.slot,g.subject===g.slot?'':g.subject,g.group,g.free?'● 자율':g.combo,c.teachers[g.k]].filter(Boolean).join(' / ');
@@ -751,21 +741,12 @@ function nav(){
  $('demoBar').hidden=!isDemo;
  $('menu').querySelector('[data-do="kiosk"]').disabled=!m
 }
-function roster(){
- const el=$('roster');if(!m){el.innerHTML='';return}
- el.innerHTML='<p class="sh"><label for="status">신청 허용 상태</label></p><select id="status" aria-describedby="statusHelp">'+opt('','상태 선택')+[...m.states].map(([k,n])=>'<option '+(stopped(k)?'disabled':'')+' value="'+esc(k)+'" '+(k===active?'selected':'')+'>'+esc(k)+' '+n+'명'+(stopped(k)?' (신청 불가)':'')+'</option>').join('')+'</select><p id="statusHelp" class="help"></p>';
- $('status').onchange=()=>{active=$('status').value;statusHelp();nav();if(tab===3)run();else if(tab===0)masterPage()};statusHelp()
-}
-function statusHelp(){
- const s=$('status'),h=$('statusHelp');if(!s)return;s.classList.toggle('need',!active);
- h.innerHTML=active?esc(active)+' 학생만 판정합니다':'<span class="warn">'+([...m.states.keys()].some(k=>!stopped(k))?'상태를 고르면 판정을 시작합니다':'신청 가능한 상태가 없습니다')+'</span>'
-}
 function go(i,focus=true){
  if(i!==1)chosen.clear();draw(i);try{history.replaceState(null,'','#'+tabs[tab])}catch{}
  if(!focus)return;
  if(tab===3&&m&&!lookup?.number)$('lookupNo').focus();else $('title').focus()
 }
-function draw(i=tab){if(!m&&i!==2)i=0;tab=i;nav();roster();if(!m&&i===0)return start();[masterPage,teacherPage,booksPage,checkPage][i]()}
+function draw(i=tab){if(!m&&i!==2)i=0;tab=i;nav();if(!m&&i===0)return start();[masterPage,teacherPage,booksPage,checkPage][i]()}
 
 function start(){
  root.innerHTML='<div class="start"><div class="box"><span class="mark" aria-hidden="true">'+ico('book',30)+'</span><h2>원생 명단 불러오기</h2><p class="sub">DSA에서 내려받은 원생 마스터 엑셀(.xlsx)</p>'+
@@ -777,16 +758,25 @@ function start(){
 }
 
 function masterPage(){
- const t=tally(),free=groups.filter(g=>g.free).length,totals=new Map();
+ const ok=m.states.get('재원')||0,rest=m.people.size-ok,t=tally(),free=groups.filter(g=>g.free).length,totals=new Map();
  for(const g of groups){let a=totals.get(g.slot)||[0,0,0,0];a[0]++;a[1]+=g.count;a[2]+=g.free?g.count:0;a[3]+=g.hold?1:0;totals.set(g.slot,a)}
  root.innerHTML='<div class="page narrow">'+
  sect('명단',isDemo?'':btn(ico('up',16)+'명단 바꾸기','master'),'<div class="group">'+
   gr('원생',m.people.size+'명')+
   gr('수업 조합',groups.length+'개'+(free?' <span class="sub">· 자율수업 '+free+'개</span>':''))+
-  gr('신청 허용 상태',active?esc(active)+' <span class="sub">· '+(m.states.get(active)||0)+'명</span>':'<span class="warn">고르기 전</span>',btn(active?'바꾸기':'고르기','fixStatus','plain small'))+
+  gr('신청 가능','재원 '+ok+'명'+(rest?' <span class="sub">· 그 외 '+rest+'명은 신청 보류</span>':''))+
   (t.held?gr('엑셀 원본 확인',t.held+'개',btn('확인 목록','held','plain small')):'')+'</div>')+
- sect('과목 영역 '+m.slots.length+'개','','<div class="group">'+table(['원본 영역','수업 조합','신청 내역','자율 신청','원본 확인'],[...totals].map(([k,a])=>'<tr><td class="lead">'+esc(k)+'</td>'+a.map(n=>'<td class="num">'+n+'</td>').join('')+'</tr>').join(''))+'</div>'+(t.held?'<p class="foot-note">원본 확인이 필요한 조합은 자동 연결에서 빠집니다.</p>':''))+
- '</div>'
+ sect('과목 영역 '+m.slots.length+'개','','<div class="group">'+table(['원본 영역','수업 조합','수강 인원','자율 신청','원본 확인'],[...totals].map(([k,a])=>'<tr><td class="lead">'+esc(k)+'</td>'+a.map(n=>'<td class="num">'+n+'</td>').join('')+'</tr>').join(''))+'</div>'+(t.held?'<p class="foot-note">원본 확인이 필요한 조합은 자동 연결에서 빠집니다.</p>':''))+
+ sect('원생 목록 '+m.people.size+'명','<input type="search" id="pq" class="find" aria-label="원생 검색" placeholder="학번·이름 검색" value="'+esc(pplTerm)+'">','<div class="group" id="ppl"></div><p class="foot-note" id="pqN" aria-live="polite"></p>')+
+ '</div>';
+ $('pq').oninput=e=>{pplTerm=e.target.value;pplTable()};pplTable()
+}
+const subjectsOf=p=>[...new Set(p.keys.map(k=>{const g=m.groups.get(k);return g.subject||g.slot}))].join(' · ');
+function pplTable(){
+ const el=$('ppl');if(!el)return;const q=pplTerm.trim().toLowerCase();
+ const rows=[...m.people.values()].filter(p=>!q||[p.no,p.name,p.st].join(' ').toLowerCase().includes(q)).sort((a,b)=>a.no.localeCompare(b.no,'ko',{numeric:true}));
+ el.innerHTML=table(['학번','이름','상태','수강'],rows.map(p=>'<tr><td class="num">'+esc(p.no)+'</td><td class="lead">'+esc(p.name)+'</td><td class="num">'+cap(p.st,p.st==='재원'?'ok':'')+'</td><td class="subs">'+esc(subjectsOf(p))+'</td></tr>').join(''),q?'“'+esc(pplTerm.trim())+'”에 맞는 원생이 없습니다.':'원생이 없습니다.');
+ $('pqN').textContent=q?rows.length+'명 찾음':''
 }
 
 function pendingStrip(){
@@ -852,11 +842,11 @@ function commit(el,step){
 
 function adopt(newM){
  check(!c.sig||newM.sig===c.sig,'이전 설정과 과목 열 구성이 다릅니다. 기존 설정을 저장하고 초기화한 후 다시 시도하세요.');
- lookup=null;results=[];requests=[];issues=[];reqPicked.clear();reqId=null;chosen.clear();m=newM;groups=[...m.groups.values()];c.sig=m.sig;active='';term=filter='';$('lookupNo').value='';draw(0)
+ lookup=null;results=[];requests=[];issues=[];reqPicked.clear();reqId=null;chosen.clear();m=newM;groups=[...m.groups.values()];c.sig=m.sig;term=filter=pplTerm='';$('lookupNo').value='';draw(0)
 }
 async function startDemo(){
  if((dirty||m||c.sig||c.books.length)&&!await ask('현재 명단과 설정을 지우고 가상 명단으로 연습할까요?','연습 시작'))return;
- c=config();isDemo=true;dirty=false;adopt(parseMaster(demoRows()));active='재원';
+ c=config();isDemo=true;dirty=false;adopt(parseMaster(demoRows()));
  groups.forEach((g,i)=>{if(i<4)c.teachers[g.k]=['강민','유진','지현','정우'][i]});
  const old=new Date();old.setDate(old.getDate()-40);
  c.books=[{id:'demo',name:'독서의 시작 1권',barcode:'',start:today(),keys:[groups[0].k,groups[3].k]},{id:'demo2',name:'문학 개념 노트',barcode:'',start:old.getFullYear()+'-'+String(old.getMonth()+1).padStart(2,'0')+'-'+String(old.getDate()).padStart(2,'0'),keys:[groups[2].k]}];draw(0)
@@ -949,16 +939,15 @@ function run(){
  if(!no){head.innerHTML='';list.innerHTML=reqList();rqState();conds(false);out.innerHTML=requests.length?blank('check','신청을 고르세요','왼쪽 학생 신청을 누르거나, 툴바 검색칸에 학번을 입력하세요.'):blank('scan','학번을 입력하세요','툴바의 검색칸에 학번을 입력하거나 학생증을 스캔하세요.');say('');return}
  const p=m.people.get(no);conds(!!p);
  if(!p){head.innerHTML='';list.innerHTML='';out.innerHTML=blank('search','명단에 없는 학번입니다','학번 '+esc(no)+'을(를) 찾지 못했어요. 학생증의 숫자나 최신 명단을 확인하세요.');say('명단에 없는 학번입니다.');return}
- const mask=Array.from(masked(p.name));
- head.innerHTML='<div class="who"><span class="av" aria-hidden="true">'+esc(Array.from(p.name)[0]||'?')+'</span><div><h2>'+esc(mask.join(''))+'</h2><p class="sub">'+esc(p.no)+' · 수강 '+p.keys.length+'개</p></div>'+cap(p.st,p.st===active?'ok':'hold')+'</div>';
+ head.innerHTML='<div class="who"><span class="av" aria-hidden="true">'+esc(Array.from(p.name)[0]||'?')+'</span><div><h2>'+esc(p.name)+'</h2><p class="sub">'+esc(p.no)+' · 수강 '+p.keys.length+'개</p></div>'+cap(p.st,p.st==='재원'?'ok':'hold')+'</div>';
  $('facts').innerHTML='<span>신청일 <b>'+fmt(lookup.when)+(lookup.when===today()?' (오늘)':'')+'</b></span><span>신청 사유 <b>'+esc(lookup.why?reasonName(lookup.why):'직접 조회')+'</b></span>';
- results=c.books.filter(b=>p.keys.some(k=>b.keys.includes(k))).map(b=>{const [msg,yes]=eligibility(m,c,p,b,lookup.when,active,priorOf(no,b.id),isLost(lookup.why));return {b,msg,yes,kind:kindOf(msg,yes),now:givenOn(no,b.id),n:recsOf(no,b.id).length}});
+ results=c.books.filter(b=>p.keys.some(k=>b.keys.includes(k))).map(b=>{const [msg,yes]=eligibility(m,c,p,b,lookup.when,priorOf(no,b.id),isLost(lookup.why));return {b,msg,yes,kind:kindOf(msg,yes),now:givenOn(no,b.id),n:recsOf(no,b.id).length}});
  const curReq=requests.find(x=>x.id===reqId&&x.no===no),asked=new Set(curReq?curReq.items.map(x=>x.bookId):[]);
  let i=results.findIndex(r=>r.b.id===lookup.sel);if(i<0)i=Math.max(0,results.findIndex(r=>!r.yes));if(results.length)lookup.sel=results[i].b.id;
  list.innerHTML='<h3 class="lh">교재 '+results.length+'권</h3>'+(results.length?'<div class="rows">'+results.map((r,j)=>'<div class="bk-row"><button type="button" class="bk" data-do="sel'+j+'" aria-current="'+(j===i)+'"><strong>'+esc(r.b.name)+(asked.has(r.b.id)?chip('신청'):'')+'</strong><small>'+esc(courseLine(r.b,p))+' · 지급 '+r.n+'회</small>'+capFor(r)+'</button>'+giveBtn(r,j)+'</div>').join('')+'</div>':'<p class="none-msg">이 학생의 수업에 연결된 교재가 없습니다.</p>')+
   '<details class="more"><summary>수강 내역 '+p.keys.length+'개</summary><div class="chips">'+p.keys.map(k=>{const g=m.groups.get(k);return chip(groupLabel(g)+(g.hold?' / '+g.why:k in c.review?' / 교재 확인 필요':!c.teachers[k]?' / 미연결':''),g.hold||k in c.review?'warn':c.teachers[k]?'good':'')}).join('')+'</div></details>';
  out.innerHTML=results.length?detail(results[i],p):blank('book','연결된 교재가 없습니다','이 학생이 듣는 수업에 교재가 연결되지 않았어요.',btn('수업 확인','fixGroups')+btn('교재 확인','nav2'));
- say(mask.join('')+' '+p.no+'. '+(results.length?results.map(r=>r.b.name+' '+r.msg).join(', '):'연결된 교재 없음'))
+ say(p.name+' '+p.no+'. '+(results.length?results.map(r=>r.b.name+' '+r.msg).join(', '):'연결된 교재 없음'))
 }
 const recsOf=(no,id)=>issues.filter(x=>x.no===no&&x.bookId===id);
 const priorOf=(no,id,day=lookup.when)=>recsOf(no,id).filter(x=>x.prior||x.day<day).length;
@@ -968,7 +957,7 @@ const atDay=t=>{const d=new Date(t);return (d.getMonth()+1)+'월 '+d.getDate()+'
 const giveBtn=(r,j)=>r.now?'<button type="button" class="small give" disabled>'+ico('tick',13)+'지급 완료</button>':'<button type="button" class="small give" data-do="give'+j+'" aria-label="'+esc(r.b.name)+' 지급"'+(r.yes?'':' disabled')+'>지급</button>';
 function give(j){
  const r=results[j],no=norm(lookup?.number),p=m?.people.get(no);if(!r||!p||r.now||!r.yes)return;
- ask(masked(p.name)+'('+no+') 학생에게 “'+r.b.name+'”을 지급할까요?'+(r.msg==='재지급 가능'?' 무료 재지급 1회를 쓰고, 이후에는 더 받을 수 없어요.':''),'지급').then(ok=>{
+ ask(p.name+'('+no+') 학생에게 “'+r.b.name+'”을 지급할까요?'+(r.msg==='재지급 가능'?' 무료 재지급 1회를 쓰고, 이후에는 더 받을 수 없어요.':''),'지급').then(ok=>{
   if(!ok)return;
   const q=requests.find(x=>x.id===reqId&&x.no===no&&x.items.some(i=>i.bookId===r.b.id));
   issues.push({no,bookId:r.b.id,day:lookup.when,at:Date.now(),reqId:q?q.id:null});
@@ -981,14 +970,13 @@ function detail(r,p){
  const n=Math.round((Date.parse(end)-Date.parse(lookup.when))/864e5),left=lookup.when<b.start?'시작 전':n<0?'기간 지남':n===0?'오늘 마감':n+'일 남음';
  const rk=keys.find(k=>k in c.review),rg=rk&&m.groups.get(rk);
  const fix={
-  '허용 상태 선택 필요':['','신청 허용 상태를 고르기 전에는 판정하지 않아요.',btn('상태 고르기','fixStatus','primary')],
   '교재 재확인 필요':['','담당이 '+esc(rk?c.review[rk]||'미지정':'')+' → '+esc(rk?c.teachers[rk]||'미지정':'')+'(으)로 바뀌었어요. 교재를 확인하기 전까지 이 수업으로는 승인하지 않아요.',rg?btn('교재 재확인','review'+groups.indexOf(rg),'primary'):''],
   '연결 수업 없음':['','이 교재와 이어진 수업의 담당이 없거나 엑셀 원본 확인이 필요해요.',btn('수업 확인','fixGroups','primary')],
   '신청 기간 외':['bad','신청 기간('+fmt(b.start)+' ~ '+fmt(end)+')이 아니에요.',''],
   '재지급 한도 도달':['bad','최초 1회와 무료 재지급 1회를 모두 받았어요. 더 지급할 수 없어요.',''],
   '이전 수령 확인 필요':['','분실·훼손 신청인데 이 기기에 지급 기록이 없어요. 수업에서 이미 받았다면 이전 지급을 기록하세요.',btn('이전 지급 기록','prior','primary')],
   '재지급 가능':['info','무료 재지급 1회가 남았어요. 이번에 받으면 더는 받을 수 없어요.','']
- }[r.now?'':r.msg]||(r.msg.startsWith('신청 보류')?['',esc(p.st)+' 학생이에요. 지금은 '+esc(active)+' 학생만 신청할 수 있어요.',btn('허용 상태 바꾸기','fixStatus')]:null);
+ }[r.now?'':r.msg]||(r.msg.startsWith('신청 보류')?['',esc(p.st)+' 학생이에요. 재원 학생만 신청할 수 있어요.','']:null);
  const who=keys.map(k=>{const g=m.groups.get(k);return k in c.review?esc(c.review[k]||'미지정')+' → '+esc(c.teachers[k]||'미지정')+' <span class="warn">· 재확인 필요</span>':g.hold?'<span class="warn">'+esc(g.why)+'</span>':c.teachers[k]?esc(c.teachers[k]):'<span class="warn">미지정</span>'});
  return '<h2 class="title">'+esc(b.name)+'</h2><div class="meta">'+capFor(r)+(r.now?cap('지급 완료 '+hm(new Date(r.now.at)),'ok','tick'):'')+'<span>신청 기간 '+fmt(b.start)+' ~ '+fmt(end)+'</span></div>'+
  (fix?'<div class="banner '+fix[0]+'">'+ico(fix[0]==='info'?'info':'warn',20)+'<p>'+fix[1]+'</p>'+fix[2]+'</div>':'')+
@@ -1026,7 +1014,6 @@ const kDay=d=>{const [,mo,da]=String(d).split('-');return (+mo)+'월 '+(+da)+'�
 const hm=t=>String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0');
 function kOpen(){
  if(!m){note('원생 명단을 먼저 불러오세요.');return}
- if(!active){note('신청 허용 상태를 먼저 고르세요.');$('status')?.focus();return}
  document.querySelector('.app').hidden=true;$('kiosk').hidden=false;
  kFullOn();kFullSync();
  kReset()
@@ -1137,7 +1124,7 @@ function kSubmit(){
  const items=K.picks.map(x=>{
   const b=c.books.find(v=>v.id===x.bookId),enrolled=p.keys.includes(x.key);
   const dup=requests.some(r=>!r.done&&r.no===K.no&&r.items.some(i=>i.bookId===x.bookId));
-  const [msg,yes]=b?eligibility(m,c,p,b,day,active,recsOf(K.no,b.id).length,lost):['교재 없음',false];
+  const [msg,yes]=b?eligibility(m,c,p,b,day,recsOf(K.no,b.id).length,lost):['교재 없음',false];
   return {...x,msg,yes,enrolled,kind:dup?'dup':yes&&enrolled?'ok':'check'}
  });
  const fresh=items.filter(i=>i.kind!=='dup');
@@ -1274,11 +1261,10 @@ $('kMark').addEventListener('pointerdown',()=>{clearTimeout(kHold);kHold=setTime
 ['pointerup','pointerleave','pointercancel'].forEach(t=>$('kMark').addEventListener(t,()=>clearTimeout(kHold)));
 
 /* CM 쪽: 학생 신청 목록과 띠 */
-const masked=n=>{const a=Array.from(n);a[a.length>1?1:0]='*';return a.join('')};
 function reqList(){
  if(!requests.length)return '';
  reqPicked=new Set([...reqPicked].filter(id=>requests.some(r=>r.id===id)));
- const rows=[...requests].sort((a,b)=>b.at-a.at).map(r=>{const p=m?.people.get(r.no);return '<div class="rq"><label class="rq-pick"><input type="checkbox" data-rq="'+r.id+'" aria-label="'+esc(r.no)+' '+hm(new Date(r.at))+' 신청 선택"'+(reqPicked.has(r.id)?' checked':'')+'></label><button type="button" class="bk" data-do="req:'+r.id+'"><strong>'+esc(r.no)+(p?' · '+esc(masked(p.name)):'')+'</strong><small>'+hm(new Date(r.at))+' · '+esc(reasonName(r.reason))+' · '+esc(r.items[0].name)+(r.items.length>1?' 외 '+(r.items.length-1)+'권':'')+'</small>'+(r.done?cap('확인 완료','ok','tick'):cap('확인 대기','hold'))+'</button></div>'}).join('');
+ const rows=[...requests].sort((a,b)=>b.at-a.at).map(r=>{const p=m?.people.get(r.no);return '<div class="rq"><label class="rq-pick"><input type="checkbox" data-rq="'+r.id+'" aria-label="'+esc(r.no)+' '+hm(new Date(r.at))+' 신청 선택"'+(reqPicked.has(r.id)?' checked':'')+'></label><button type="button" class="bk" data-do="req:'+r.id+'"><strong>'+esc(r.no)+(p?' · '+esc(p.name):'')+'</strong><small>'+hm(new Date(r.at))+' · '+esc(reasonName(r.reason))+' · '+esc(r.items[0].name)+(r.items.length>1?' 외 '+(r.items.length-1)+'권':'')+'</small>'+(r.done?cap('확인 완료','ok','tick'):cap('확인 대기','hold'))+'</button></div>'}).join('');
  return '<div class="lh lh-row"><label class="all"><input type="checkbox" id="rqAll"><span>학생 신청 '+requests.length+'건</span></label>'+btn('지우기','reqDelSel','plain small danger')+'</div><div class="rows">'+rows+'</div>'
 }
 function rqState(){
@@ -1341,7 +1327,7 @@ async function readFile(file){
 }
 async function reset(){
  if(!await ask('명단과 연결 설정을 모두 비울까요? 저장하지 않은 변경은 사라집니다.','모두 비우기'))return;
- lookup=null;results=[];requests=[];issues=[];reqPicked.clear();reqId=null;chosen.clear();c=config();m=null;groups=[];dirty=isDemo=false;term=filter=active='';$('lookupNo').value='';draw(0)
+ lookup=null;results=[];requests=[];issues=[];reqPicked.clear();reqId=null;chosen.clear();c=config();m=null;groups=[];dirty=isDemo=false;term=filter=pplTerm='';$('lookupNo').value='';draw(0)
 }
 function saveConfig(){
  const blob=new Blob([JSON.stringify(validate(c),null,2)],{type:'application/json'});
@@ -1368,7 +1354,6 @@ function dispatch(a,el){
   case 'add':return editBook(c.books.length);
   case 'bulk':return bulk();
   case 'unpick':chosen.clear();return groupTable();
-  case 'fixStatus':{const s=$('status');if(s){s.scrollIntoView({block:'nearest'});s.focus()}return}
   case 'demo':return startDemo();
   case 'master':case 'catalog':job=a;return $('file').click();
   case 'close':safeClose().then(ok=>ok&&hide());return;
