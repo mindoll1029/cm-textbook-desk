@@ -1300,9 +1300,7 @@ function openReq(id){
 function reqBar(){
  const el=$('reqBar');if(!el)return;const r=requests.find(x=>x.id===reqId);
  if(!r||r.no!==norm(lookup?.number)){el.innerHTML='';return}
- const next=requests.find(x=>!x.done&&x.id!==r.id);
- el.innerHTML='<div class="req">'+ico('info',20)+'<div><b>학생 신청 '+hm(new Date(r.at))+' · '+esc(reasonName(r.reason))+'</b><p>'+r.items.map(i=>esc(i.name)+' ('+esc(i.teacher)+')'+(i.enrolled?'':' <span class="warn">· 고른 수업 미수강</span>')).join(', ')+'</p></div>'+
-  (r.done?cap('확인 완료','ok','tick'):btn('확인 완료','reqDone','small'))+(next?btn('다음 신청','reqNext','plain small'):'')+'</div>'
+ el.innerHTML='<div class="req">'+ico('info',20)+'<div><b>학생 신청 '+hm(new Date(r.at))+'</b></div>'+(r.done?cap('확인 완료','ok','tick'):btn('확인 완료','reqDone','small'))+'</div>'
 }
 
 function catalog(rows){
@@ -1363,7 +1361,6 @@ function dispatch(a,el){
  switch(a){
   case 'kiosk':closeMenu();return kOpen();
   case 'requests':return openReq();
-  case 'reqNext':return openReq(requests.find(x=>!x.done&&x.id!==reqId)?.id);
   case 'reqDone':{const r=requests.find(x=>x.id===reqId);if(r){r.done=true;nav();reqBar();note('확인 완료로 표시했습니다. 지급 기록과 재고는 바뀌지 않습니다.')}return}
   case 'reqList':return toList();
   case 'reqDelSel':{const n=reqPicked.size;if(!n)return;ask('학생 신청 '+n+'건을 지울까요? 지운 신청은 되돌릴 수 없어요. 지급 기록은 그대로 남아요.','지우기').then(ok=>{if(!ok)return;requests=requests.filter(r=>!reqPicked.has(r.id));if(!requests.some(r=>r.id===reqId))reqId=null;reqPicked.clear();nav();if(tab===3)run();note('학생 신청 '+n+'건을 지웠습니다.')});return}
